@@ -1,6 +1,6 @@
 #!/bin/bash
 clear
-cd /home/eceborg/cdr2025_ws/
+cd /home/eceborg/cdr2026_ws/
 if [ "$2" = "humble" ]; then
     echo "[INFO] Launching ROS2 Humble"
     source /opt/ros/humble/setup.bash

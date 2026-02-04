@@ -1,6 +1,6 @@
 #!/bin/bash
 clear
-cd /home/eceborg/cdr2025_ws/
+cd /home/eceborg/cdr2026_ws/
 source /opt/ros/jazzy/setup.bash
 
 if [ $# -lt 2 ]; then

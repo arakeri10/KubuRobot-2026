@@ -1,4 +1,4 @@
-cd /home/eceborg/cdr2025_ws
+cd /home/eceborg/cdr2026_ws
 clear
 
 if [ "$5" = "humble" ]; then

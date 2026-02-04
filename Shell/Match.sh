@@ -1,0 +1,26 @@
+#!/bin/bash
+
+pkill -f "/usr/bin/python3 /home/eceborg/cdr2025_ws/install/ihm/lib/ihm/ihm"
+pkill -f "/usr/bin/python3 /home/eceborg/cdr2025_ws/install/communication/lib/communication/communication"
+pkill -f "/usr/bin/python3 /home/eceborg/cdr2025_ws/install/timer/lib/timer/timer"
+pkill -f "/usr/bin/python3 /home/eceborg/cdr2025_ws/install/cmd_txt/lib/cmd_txt/cmd_txt"
+pkill -f "/usr/bin/python3 /home/eceborg/cdr2025_ws/install/dynamixel/lib/dynamixel/dynamixel"
+pkill -f "/home/eceborg/cdr2025_ws/install/dynamixel_sdk_examples/lib/dynamixel_sdk_examples/read_write_node"
+pkill -f "/home/eceborg/cdr2025_ws/install/lidar/lib/lidar/lidar"
+
+PID=$(pgrep -f "/home/eceborg/cdr2025_ws/install/sllidar_ros2/lib/sllidar_ros2/sllidar_node")
+if [ -n "$PID" ]; then
+    kill -2 $PID
+fi
+
+clear
+echo "[INFO] Launching CDR 2025 Workspace..."
+cd /home/eceborg/cdr2025_ws
+source /opt/ros/jazzy/setup.bash
+source install/setup.bash
+
+ros2 launch launch/Match.py 2>&1 | tee launch/launch.log
+
+echo "[INFO] Match finished."
+echo "[INFO] Saving log file..."
+sh /home/eceborg/cdr2025_ws/Shell/save_log.sh

@@ -4,6 +4,8 @@ import os
 import rclpy
 from rclpy.node import Node
 
+from ihm.zones import creer_zones
+
 from pubsub.ihm_pubsub import IHMPublisher
 from pubsub.tirette_pubsub import TirettePublisher
 
@@ -17,6 +19,9 @@ program_tirette = [-1, 0, 1]
 # -1: zone non sélectionnée
 # 0: Zone selectionné, en attante du début du match
 # 1: Match démarré
+
+WIDTH = 1000
+HEIGHT = 700
 
 class ROS2Data(Node):
 
@@ -53,6 +58,26 @@ class ROS2GUI(Node):
         super().__init__('ROS2GUI')
 
         self.get_logger().info("Initialisation de l'interface utilisateur ROS2GUI")
+
+        # Initialisation de l'interface graphique Tkinter
+        self.fenetre = tk.Tk()
+        self.fenetre.title("IHM Robot")
+        self.fenetre.geometry(f"{WIDTH}x{HEIGHT}")
+
+        self.image = Image.open(f"{os.getcwd()}/src/ihm/ihm/img/table.png")
+        image = self.image.resize((WIDTH, HEIGHT), Image.LANCZOS)
+        self.photo = ImageTk.PhotoImage(image)
+
+        self.canvas = tk.Canvas(self.fenetre, width=WIDTH, height=HEIGHT)
+        self.canvas.pack()
+        self.canvas.create_image(0, 0, anchor="nw", image=self.photo)
+        self.canvas.image = self.photo
+
+        creer_zones(self.canvas, self.fenetre)
+        self.fenetre.mainloop()
+
+        
+
 
 def main(args=None):
 

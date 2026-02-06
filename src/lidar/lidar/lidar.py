@@ -96,6 +96,7 @@ class Lidar(Node):
         self.quality_tab = []
 
         self.robots_points_detected = []
+        self.robots_detected = []
 
         self.robot_stopped = False
         self.need_stop = False
@@ -109,7 +110,7 @@ class Lidar(Node):
         self.robot.set_coords(self.odometry_subscriber.odometry.y,
                               self.odometry_subscriber.odometry.x,
                               self.odometry_subscriber.odometry.z)
-        
+                                      
         current_time = time.time()
         diff_time = current_time - self.robot.last_time
         if diff_time > 0.5:
@@ -147,12 +148,12 @@ class Lidar(Node):
 
     def detect_robots(self):
         every_points_detected = []
+        points_detected = []
         for i in range(len(self.distance_tab)):
             if (self.distance_tab[i] > 0) and (self.quality_tab[i] == 15):
                 angle = self.angle_tab[i]
                 distance = self.distance_tab[i]
-                robot_angle = (self.robot.theta + self.lidar_base_angle) % 360 
-                self.get_logger().info(f"Angle Lidar: {angle}°, Angle Robot: {self.robot.theta}°")
+                robot_angle = (self.robot.theta + self.lidar_base_angle + 90) % 360
                 # Calculate the position of the detected point
                 x = map_range(self.robot.x, 0, self.table.width, self.table.detection_border_origin_x, self.table.detection_border_width) + distance * math.cos(math.radians(angle + robot_angle - self.lidar_base_angle))
                 y = map_range(self.robot.y, 0, self.table.length, self.table.detection_border_origin_y, self.table.detection_border_length) + distance * math.sin(math.radians(angle + robot_angle - self.lidar_base_angle))
@@ -163,11 +164,15 @@ class Lidar(Node):
                 if (self.table.detection_border_origin_x <= x <= self.table.detection_border_width) and (self.table.detection_border_origin_y <= y <= self.table.detection_border_length):
                     every_points_detected.append((x, y, angle))
 
-                    new_angle = (robot_angle + angle) % 360
+                    new_angle = (angle + robot_angle) % 360
                     difference_angle = (new_angle - robot_angle + self.angle_direction)
+
+                    if -60 <= difference_angle <= 60:
+                        points_detected.append((x, y, angle))
 
         # Group points to be a robot_detected
         self.robots_points_detected = self.group_points(every_points_detected)
+        self.robots_detected = points_detected
     
     def group_points(self, points):
         # Initialize a dictionary to store groups of near points
@@ -197,7 +202,7 @@ class Lidar(Node):
 
     def send_stop(self):
         self.need_stop = False
-        for (x, y, theta) in self.robots_points_detected:
+        for (x, y, theta) in self.robots_detected:
             distance_my_robot_to_robots = math.sqrt((map_range(self.robot.x, 0, self.table.width, self.table.detection_border_origin_x, self.table.detection_border_width) - x) ** 2 + (map_range(self.robot.y, 0, self.table.length, self.table.detection_border_origin_y, self.table.detection_border_length) - y) ** 2)
             if distance_my_robot_to_robots < self.threshold_detection_distance + (self.robot.speed / 4): # default ratio_speed = 4 
                 self.need_stop = True

@@ -1,0 +1,3 @@
+zone_ramassage_2 B Y B Y
+zone_ramassage_3 B Y B B
+zone_ramassage_1 Y B Y Y

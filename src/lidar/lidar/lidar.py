@@ -13,7 +13,7 @@ from pubsub.odometry_pubsub import OdometrySubscriber
 from pubsub.motor_pubsub import InstructionMotorSubscriber
 
 from pubsub.detected_robot_pubsub import DetectedRobotPublisher
-from pubsub.general_instruction_pubsub import GeneralFeedbackPublisher
+from pubsub.general_instruction_pubsub import GeneralInstructionsPublisher
 
 program_tirette = [-1, 0, 1]  
 # -1: zone non sélectionnée
@@ -33,6 +33,7 @@ class Robot:
         self.last_theta = self.theta
 
         self.time = time.time()
+        self.last_time = self.time
 
         self.speed = 0
 
@@ -58,7 +59,7 @@ class Robot:
 
 class Table:
 
-    def __init__(self, length=3000, width=2000, detection_border_origin_x=100, detection_border_origin_y=100, detection_border_width=2825, detection_border_height=1825):
+    def __init__(self, length=3000, width=2000, detection_border_origin_x=100, detection_border_origin_y=100, detection_border_width=2825, detection_border_length=1825):
 
         self.length = length                                        # Default 3000mm
         self.width = width                                          # Default 2000mm
@@ -67,11 +68,11 @@ class Table:
         self.detection_border_origin_y = detection_border_origin_y  # Default 100mm
         
         self.detection_border_width = detection_border_width        # Default 2825mm
-        self.detection_border_height = detection_border_height      # Default 1825mm
+        self.detection_border_length = detection_border_length      # Default 1825mm
 
 class Lidar(Node):
 
-    def __init__(self, robot, table, lidar_base_angle=0, threshold_point_grouping=100, threshold_detection_distance=400):
+    def __init__(self, robot, table, lidar_base_angle=0, threshold_point_grouping=100, threshold_detection_distance=700):
         super().__init__('lidar_node')
         self.get_logger().info("Initialisation de lidar_node")
 
@@ -81,21 +82,20 @@ class Lidar(Node):
         self.motor_instruction_subscriber = InstructionMotorSubscriber()
 
         self.detected_robot_publisher = DetectedRobotPublisher()
-        self.general_instruction_publisher = GeneralFeedbackPublisher()
+        self.general_instruction_publisher = GeneralInstructionsPublisher()
 
         self.robot = robot
         self.table = table
 
         self.lidar_base_angle = lidar_base_angle                            # Default 0
         self.threshold_point_grouping = threshold_point_grouping            # Default 100
-        self.threshold_detection_distance = threshold_detection_distance    # Default 400
+        self.threshold_detection_distance = threshold_detection_distance    # Default 700
 
         self.angle_tab = []
         self.distance_tab = []
         self.quality_tab = []
 
         self.robots_points_detected = []
-        self.robots_detected = []
 
         self.robot_stopped = False
         self.need_stop = False
@@ -103,10 +103,9 @@ class Lidar(Node):
         self.resume_sended = False
         self.inverse_orientation = False
 
-    def handle_odometry(self):
-        x_buffer = self.robot.x
-        y_buffer = self.robot.y
+        self.get_logger().info("lidar_node initialisé avec succès")
 
+    def handle_odometry(self):
         self.robot.set_coords(self.odometry_subscriber.odometry.y,
                               self.odometry_subscriber.odometry.x,
                               self.odometry_subscriber.odometry.z)
@@ -117,26 +116,27 @@ class Lidar(Node):
             self.robot.speed = math.sqrt((self.robot.last_x - self.robot.x) ** 2 + \
                                         (self.robot.last_y - self.robot.y) ** 2) / (diff_time)
             self.robot.last_time = current_time
-            self.robot.set_last_coords(x_buffer, y_buffer)
+            self.robot.set_last_coords()
     
     def handle_sllidar(self):
-        self.angle_tab = self.sllidar_subscriber.angle_tab
-        self.distance_tab = self.sllidar_subscriber.distance_tab
-        self.quality_tab = self.sllidar_subscriber.quality_tab
+        self.angle_tab = self.lidar_subscriber.angle_tab
+        self.distance_tab = self.lidar_subscriber.distance_tab
+        self.quality_tab = self.lidar_subscriber.quality_tab
     
     def is_reverse_instruction(self):
-        return "[10706" in self.instruction_subscriber.instruction
+        return "[10706" in self.motor_instruction_subscriber.command
 
     def handle_orientation(self):
-        if is_reverse_instruction():
+        if self.is_reverse_instruction():
             self.inverse_orientation = True
 
     def publish_robot_detected(self):
         polygon: Polygon = Polygon()
-        for (x, y) in self.robots_points_detected:
+        for (x, y, theta) in self.robots_points_detected:
             point32 = Point32()
             point32.x = x
             point32.y = y
+            point32.z = theta
             polygon.points.append(point32)
         self.detected_robot_publisher._publish(polygon)
     
@@ -151,24 +151,20 @@ class Lidar(Node):
             if (self.distance_tab[i] > 0) and (self.quality_tab[i] == 15):
                 angle = self.angle_tab[i]
                 distance = self.distance_tab[i]
-                robot_angle = (self.robot.angle + self.lidar_base_angle) % 360 
+                robot_angle = (self.robot.theta + self.lidar_base_angle) % 360 
+                self.get_logger().info(f"Angle Lidar: {angle}°, Angle Robot: {self.robot.theta}°")
                 # Calculate the position of the detected point
-                x = map_range(self.robot.x, 0, self.table.width, self.table.detection_border_origin_x, self.table.detection_border_width) + distance * math.cos(math.radians(angle + robot_angle - self.default_angle))
-                y = map_range(self.robot.y, 0, self.table.height, self.table.detection_border_origin_y, self.table.detection_border_height) + distance * math.sin(math.radians(angle + robot_angle - self.default_angle))
+                x = map_range(self.robot.x, 0, self.table.width, self.table.detection_border_origin_x, self.table.detection_border_width) + distance * math.cos(math.radians(angle + robot_angle - self.lidar_base_angle))
+                y = map_range(self.robot.y, 0, self.table.length, self.table.detection_border_origin_y, self.table.detection_border_length) + distance * math.sin(math.radians(angle + robot_angle - self.lidar_base_angle))
 
                 self.angle_direction = 180 if self.inverse_orientation else 0
 
                 # Check if the point lies within the table boundaries
-                if (self.table.detection_border_origin_x <= x <= self.table.detection_border_width) and (self.table.detection_border_origin_y <= y <= self.table.detection_border_height):
-                    every_points_detected.append((x, y))
+                if (self.table.detection_border_origin_x <= x <= self.table.detection_border_width) and (self.table.detection_border_origin_y <= y <= self.table.detection_border_length):
+                    every_points_detected.append((x, y, angle))
 
-                    new_angle = (robot_angle + angle ) % 360
+                    new_angle = (robot_angle + angle) % 360
                     difference_angle = (new_angle - robot_angle + self.angle_direction)
-                        
-
-                    if -45 <= difference_angle <= 45:
-                        self.points_detected.append((x, y))
-    
 
         # Group points to be a robot_detected
         self.robots_points_detected = self.group_points(every_points_detected)
@@ -194,22 +190,24 @@ class Lidar(Node):
             group_size = len(group_points)
             avg_x = sum(p[0] for p in group_points) / group_size
             avg_y = sum(p[1] for p in group_points) / group_size
-            robots_detected.append((avg_x, avg_y))
+            avg_theta = sum(p[2] for p in group_points) / group_size
+            robots_detected.append((avg_x, avg_y, avg_theta))
 
         return robots_detected
 
     def send_stop(self):
-        for (x, y) in self.robots_detected:
-            distance_my_robot_to_robots = math.sqrt((map_range(self.my_robot.x, 0, self.my_table.width, self.my_table.corrected_zero_width, self.my_table.corrected_width) - x) ** 2 + (map_range(self.my_robot.y, 0, self.my_table.height, self.my_table.corrected_zero_height, self.my_table.corrected_height) - y) ** 2)
-            if distance_my_robot_to_robots < self.threshold_detection_distance + (self.robot.speed / self.ratio_speed):
+        self.need_stop = False
+        for (x, y, theta) in self.robots_points_detected:
+            distance_my_robot_to_robots = math.sqrt((map_range(self.robot.x, 0, self.table.width, self.table.detection_border_origin_x, self.table.detection_border_width) - x) ** 2 + (map_range(self.robot.y, 0, self.table.length, self.table.detection_border_origin_y, self.table.detection_border_length) - y) ** 2)
+            if distance_my_robot_to_robots < self.threshold_detection_distance + (self.robot.speed / 4): # default ratio_speed = 4 
                 self.need_stop = True
-                self.general_instruction_publisher._publish(f"{self.get_stop_cmd()}")
                 if not self.stop_sended:
+                    self.general_instruction_publisher._publish(f"{self.get_stop_cmd()}")
                     self.stop_sended = True
+                    self.resume_sended = False
 
-        if self.need_stop and not self.resume_sended:
+        if not self.need_stop and not self.resume_sended:
             self.general_instruction_publisher._publish(f"{self.get_resume_cmd()}")
-            self.need_stop = False
             self.stop_sended = False
             self.resume_sended = True
 
@@ -217,10 +215,10 @@ class Lidar(Node):
         return math.sqrt((point1[0] - point2[0]) ** 2 + (point1[1] - point2[1]) ** 2)
 
     def get_stop_cmd(self):
-        return Command("L1").encode()
+        return Command("A1").encode()
 
     def get_resume_cmd(self):
-        return Command("L0").encode()
+        return Command("A0").encode()
 
 def map_range(x, in_min, in_max, out_min, out_max):
     return (x - in_min) * (out_max - out_min) / (in_max - in_min) + out_min
@@ -240,15 +238,15 @@ def main(args=None):
     lidar_node = Lidar(robot, table)
 
     lidar_node.robot.set_time()
-    while lidar_node.tirette_subscriber.tirette in program_tirette:
+    # while lidar_node.tirette_subscriber.tirette in program_tirette:
+    while True:
+        idle_spin(lidar_node)
 
         lidar_node.handle_all()
         lidar_node.detect_robots()
 
         lidar_node.publish_robot_detected()
         lidar_node.send_stop()
-        
-        idle_spin(lidar_node)
 
     lidar_node.get_logger().info("Arrêt de lidar_node")
     lidar_node.destroy_node()

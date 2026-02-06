@@ -237,7 +237,7 @@ class Command():
                         self.type = Type.NEMA
                         self.subtype = SubType.HORIZONTAL
 
-            case "L":
+            case "A":
                 self.com_type = ComType.ALL
                 self.type = Type.LIDAR
                 match command[1]:

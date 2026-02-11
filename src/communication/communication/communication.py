@@ -125,12 +125,13 @@ class Communication(Node):
                 if ser.in_waiting > 0:
                     tampon = ser.read()
                     data = tampon.decode()
+                    
                     if (data == "["):
                         while (ser.in_waiting > 0 and data[-1:] != ']'):
                             tampon = ser.read()
                             data += tampon.decode()
 
-                    if data and len(data) == 36:
+                    if data and len(data) == 28:
 
                         self.get_logger().info(f"Received from {com_type.name}: {len(data)=} |{data=}|") if not is_odometry_data(data) else None
 

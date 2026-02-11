@@ -1,8 +1,6 @@
-START3
+START;X1888;Y2818;OR+180
 #Zone de départ : X = 112 Y = 1225 OR = +0
 #Déplacement vers premiere zone
-C;X746;Y1100
-O+0
-MS1
-C;X780;Y1100
+C;X1400;Y2818
+OR+180
 FIN

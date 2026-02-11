@@ -127,7 +127,7 @@ class Command():
         self.signed_value: list[bool] = [False for _ in range(4)]
 
         self.isDone: Doned = Doned.TODO
-        
+                
         self.convert_command(commands)
     
     @staticmethod
@@ -169,7 +169,16 @@ class Command():
             case "S":
                 self.com_type = ComType.ALL
                 self.type = Type.START
-                self.value[0] = get_value(command[5:])
+                coordinates = command.split(';')
+                
+                self.value[0] = get_value(coordinates[1][1:]) if len(coordinates) > 1 and coordinates[1][1:].isnumeric() else 112
+                self.value[1] = get_value(coordinates[2][1:]) if len(coordinates) > 2 and coordinates[2][1:].isnumeric() else 112
+                if len(coordinates) > 3 and coordinates[3][3:].isnumeric():
+                    self.value[2] = get_value(coordinates[3][3:])
+                    self.signed_value[2] = coordinates[3][2] == '-'
+                else:
+                    self.value[2] = 90
+                    self.signed_value[2] = True
 
             case "M":
                 self.com_type = ComType.MOTOR
@@ -297,7 +306,7 @@ class Command():
         return f"ComType={self.com_type}, Type={self.type}, SubType={self.subtype}, ValueA={self.value[0]}, SignedA={self.signed_value[0]}, ValueB={self.value[1]}, SignedB={self.signed_value[1]}, ValueC={self.value[2]}, SignedC={self.signed_value[2]}, ValueD={self.value[3]}, SignedD={self.signed_value[3]}, isDone={self.isDone}"
 
     def encode(self) -> str:
-        return f"{int(self.com_type):01x}{int(self.type):02x}{int(self.subtype):02x}{self.value[0]:06x}{int(self.signed_value[0]):01x}{self.value[1]:06x}{int(self.signed_value[1]):01x}{self.value[2]:06x}{int(self.signed_value[2]):01x}{self.value[3]:06x}{int(self.signed_value[3]):01x}{int(self.isDone):01x}"
+        return f"{int(self.com_type):01x}{int(self.type):02x}{int(self.subtype):02x}{self.value[0]:04x}{int(self.signed_value[0]):01x}{self.value[1]:04x}{int(self.signed_value[1]):01x}{self.value[2]:04x}{int(self.signed_value[2]):01x}{self.value[3]:04x}{int(self.signed_value[3]):01x}{int(self.isDone):01x}"
 
     def feedback_command(self) -> str:
         return f"[{self.encode()[:-1]}{1}]"
@@ -308,13 +317,13 @@ class Command():
         command.com_type = comTypeCmdKey[int(cmd[0:1], 16)]
         command.type = cmdKeys[int(cmd[1:3], 16)]
         command.subtype = subCmdKeys[int(cmd[3:5], 16)]
-        command.value[0] = int(cmd[5:11], 16)
-        command.signed_value[0] = bool(int(cmd[11:12], 16))
-        command.value[1] = int(cmd[12:18], 16)
-        command.signed_value[1] = bool(int(cmd[18:19], 16))
-        command.value[2] = int(cmd[19:25], 16)
-        command.signed_value[2] = bool(int(cmd[25:26], 16))
-        command.value[3] = int(cmd[26:32], 16)
-        command.signed_value[3] = bool(int(cmd[32:33], 16))
-        command.isDone = DonedCmdKey[int(cmd[33:34], 16)]
+        command.value[0] = int(cmd[5:9], 16)
+        command.signed_value[0] = bool(int(cmd[9:10], 16))
+        command.value[1] = int(cmd[10:14], 16)
+        command.signed_value[1] = bool(int(cmd[14:15], 16))
+        command.value[2] = int(cmd[15:19], 16)
+        command.signed_value[2] = bool(int(cmd[19:20], 16))
+        command.value[3] = int(cmd[20:24], 16)
+        command.signed_value[3] = bool(int(cmd[24:25], 16))
+        command.isDone = DonedCmdKey[int(cmd[25:26], 16)]
         return command

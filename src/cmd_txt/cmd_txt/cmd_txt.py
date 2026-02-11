@@ -18,6 +18,18 @@ program_tirette = [-1, 0, 1]
 # 0: Zone selectionné, en attante du début du match
 # 1: Match démarré
 
+""" Schéma Table
+     	 	  Porte
+         ****************
+		 *   ********   *
+	   E *              * S
+	   M *              * M
+		 *              *
+		 *              *
+	     ****************
+	   0/0		SC
+"""
+
 class cmd_txt(Node):
     
     def __init__(self):

@@ -1,4 +1,4 @@
-START4
-#Zone de départ : X = 875 Y = 112 OR = -90
+START;X112;Y112;OR-90
+#Zone de départ : X = 112 Y = 112 OR = -90
 L0
 C;X1296;Y1150

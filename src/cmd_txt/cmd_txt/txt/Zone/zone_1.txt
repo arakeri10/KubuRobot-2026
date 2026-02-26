@@ -1,6 +1,6 @@
 START;X1888;Y2818;OR-179
-#Zone de départ :  X = 1888 Y = 2818 OR = 180
-# Programme de Pousse Pousse
+# Zone de départ : X = 1888 Y = 2818 OR = 180
+# Programme de Pousse Pousse Bleu
 C;X1400;Y2818
 MS0
 C;X970;Y2818

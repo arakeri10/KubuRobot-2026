@@ -101,7 +101,7 @@ class Lidar(Node):
         self.robot_stopped = False
         self.need_stop = False
         self.stop_sended = False
-        self.resume_sended = False
+        self.resume_sended = True
         self.inverse_orientation = False
 
         self.get_logger().info("lidar_node initialisé avec succès")

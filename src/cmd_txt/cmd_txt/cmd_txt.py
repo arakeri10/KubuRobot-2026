@@ -1,6 +1,6 @@
 import rclpy
 from rclpy.node import Node
-from cmd_txt.Command import Command, ComType
+from cmd_txt.Command import Command, ComType, Type
 import os
 
 from pubsub.ihm_pubsub import IHMSubscriber
@@ -42,6 +42,7 @@ class cmd_txt(Node):
         self.ihm_subscriber = IHMSubscriber()
         self.tirette_subscriber = TiretteSubscriber()
         self.timer_subscriber = TimerSubscriber()
+        self.delay_timer = None
 
         # Every Feedback Subscribers
         self.motor_feedback_subscriber = FeedbackMotorSubscriber()
@@ -209,7 +210,19 @@ class cmd_txt(Node):
 
             self.command_list.pop(0)
 
-            self.current_command = self.command_list[0] if self.has_commands() else None     
+            self.current_command = self.command_list[0] if self.has_commands() else None    
+
+            if not self.is_current_command_none() and self.current_command.type == Type.DELAY:
+                self.get_logger().info("Début du délai de la commande suivante")
+                self.delay_timer = self.timer_subscriber.time.data - self.current_command.value[0]
+                while self.timer_subscriber.time.data > self.delay_timer:
+                    rclpy.spin_once(self.timer_subscriber, timeout_sec=0.00000001)
+                    self.get_logger().info(f"Temps restant : {self.timer_subscriber.time.data - self.delay_timer:.2f} secondes")
+                self.get_logger().info("Fin du délai")
+
+                self.command_list.pop(0)
+
+                self.current_command = self.command_list[0] if self.has_commands() else None  
 
     def back_to_zone(self):
         # TODO programme de retour en zone

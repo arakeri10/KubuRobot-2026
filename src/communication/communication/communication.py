@@ -161,7 +161,6 @@ class Communication(Node):
                         self.publish_data(data)
             except Exception as e:
                 self.get_logger().error(f"Error reading from {com_type.name}: {e}")
-        return
         
     def write_serial(self, com_type: ComType, message: str) -> None:
         if com_type in self.serial_ports:
@@ -233,12 +232,14 @@ class Communication(Node):
                     if len(parts) < 3:
                         self.get_logger().warning(f"Malformed line (not enough fields): {line}")
                         continue
+
                     uid = int(parts[0])
                     ids = list(map(int, parts[1].split(",")))
                     pos = list(map(int, parts[2].split(",")))
                     self.dynamixel_commands.append((uid, ids, pos))
                 except Exception as e:
                     self.get_logger().warning(f"Error parsing line: {line} ({e})")
+        self.get_logger().info(f"Loaded Dynamixel commands: {self.dynamixel_commands}")
     
     def fetch_dynamixel_commands(self, data: int) -> tuple[list[int], list[int]]:
         for cmd in self.dynamixel_commands:

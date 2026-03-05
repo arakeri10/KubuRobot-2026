@@ -49,6 +49,8 @@ class Type(Enum):
     # Other
     NONE = auto()
 
+    DELAY = auto()
+
     def __int__(self):
         return self.value
 
@@ -219,15 +221,32 @@ class Command():
                     return
                 self.com_type = ComType.ACTION
                 match command[1]:
-                    case "A":
+                    case "P":
                         self.type = Type.PUMP
-                        self.subtype = SubType.ALL
-                    case "T":
-                        self.type = Type.PUMP
-                        self.subtype = SubType.TOP
-                    case "B":
-                        self.type = Type.PUMP
-                        self.subtype = SubType.BOTTOM
+                        match get_value(command[2]):
+                            case 1:
+                                self.subtype = SubType.ALL
+                            case 2:
+                                self.subtype = SubType.TOP
+                            case 3:
+                                self.subtype = SubType.BOTTOM
+                            case 4:
+                                self.subtype = SubType.NONE
+                            case _:
+                                self.subtype = SubType.NONE
+                    case "R":
+                        self.type = Type.RELEASE
+                        match get_value(command[2]):
+                            case 1:
+                                self.subtype = SubType.ALL
+                            case 2:
+                                self.subtype = SubType.TOP
+                            case 3:
+                                self.subtype = SubType.BOTTOM
+                            case 4:
+                                self.subtype = SubType.NONE
+                            case _:
+                                self.subtype = SubType.NONE
             case "R":
                 self.com_type = ComType.ALL
                 self.type = Type.CMD_RESET
@@ -299,6 +318,12 @@ class Command():
                 self.com_type = ComType.ALL
                 self.type = Type.CMD_STOP
                 self.subtype = SubType.NONE
+            case "Y":
+                self.com_type = ComType.ALL
+                self.type = Type.DELAY
+                self.subtype = SubType.NONE
+                self.value[0] = get_value(command[1:])
+                self.signed_value[0] = False
             case _:
                 raise ValueError("Invalid command type")
 

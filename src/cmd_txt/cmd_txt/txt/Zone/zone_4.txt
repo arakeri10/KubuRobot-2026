@@ -1,4 +1,5 @@
 START;X112;Y112;OR-90
 #Zone de départ : X = 112 Y = 112 OR = -90
-L0
-C;X1296;Y1150
+D10
+Y5
+D11

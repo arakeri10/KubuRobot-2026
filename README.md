@@ -10,7 +10,7 @@ Afin de simplifier les écritures et être sur de communiquer avec la bonne cart
 Maintenant qu'on a vu l'utilité de renommer les ports USB, passons à la pratique de comment le faire.
 
 Dans un premier temps il faut aller chercher les identifiant du port que l'ont souhaite renommer. Pour ce faire, il faut executer la commande `lsusb`. Si vous ne trouvez pas "facilement" le port en question, débranchez le cable USB, executez de nouveau `lsusb` et comparez les deux messages de sortie. <br> 
-Une fois le bon port trouver repérez la colone d'identifiant `ID`. Dans cette colone, il devrait y avoir deux nombres séparer par des `:`. Le nombre de droite correspondra à l'identifiant Vendeur ou `idVendor`, quant au nombre de gauche il correspondra à l'identifiant produit ou `idProduct`.
+Une fois le bon port trouver repérez la colone d'identifiant `ID`. Dans cette colone, il devrait y avoir deux nombres séparer par des `:`. Le nombre de gauche correspondra à l'identifiant Vendeur ou `idVendor`, quant au nombre de droite il correspondra à l'identifiant produit ou `idProduct`.
 Gardez bien ces deux numéro de coté ils serviront pour la suite.
 
 On va ensuite créer la règle qui permet au port d'avoir un nom personnalisé. Entrez la commande `sudo nano /etc/udev/rules.d/99-usb-serial.rules`. Dans ce fichier, écrivez `SUBSYSTEM=="tty", ATTRS{idVendor}=="<IdVendeur>", ATTRS{idProduct}=="<IdProduit>", SYMLINK+="<Name>"`. Remplissez les champs `<IdVendeur>` `<IdProduit>` avec les ids récupérer précedement. Le `<Name>` est remplir selon vos préférences pour la suite. 

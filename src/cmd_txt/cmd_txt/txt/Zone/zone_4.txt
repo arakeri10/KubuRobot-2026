@@ -1,5 +1,19 @@
 START;X112;Y112;OR-90
 #Zone de départ : X = 112 Y = 112 OR = -90
+MS2
+PP1
+D12
+Y1
 D10
-Y5
-D11
+Y1
+OR+0
+OR+90
+OR+180
+OR-90
+Y1
+D12
+Y1
+PR1
+Y1
+D10
+FIN

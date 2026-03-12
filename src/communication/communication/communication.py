@@ -3,6 +3,7 @@ from rclpy.node import Node
 from cmd_txt.Command import Command, ComType, comTypeCmdKey
 import os
 from geometry_msgs.msg import Point
+from time import sleep
 
 
 from pubsub.motor_pubsub import InstructionMotorSubscriber, FeedbackMotorPublisher
@@ -16,7 +17,7 @@ from pubsub.com_dynamixel_pubsub import ComDynamixelPublisher
 from pubsub.tirette_pubsub import TiretteSubscriber
 
 
-PORT_NAME = {ComType.SENSOR: '/dev/STM32Capteur', ComType.ACTION: '/dev/STM32Actionneur', ComType.MOTOR: '/dev/STM32Moteur'}
+PORT_NAME = {ComType.SENSOR: '/dev/STM32Capteur', ComType.ACTION: '/dev/ttyUSB1', ComType.MOTOR: '/dev/STM32Moteur'}
 VALIDE_LINK = {com_type: False for com_type in PORT_NAME.keys()}
 GENERAL_INSTRUCTION_VALIDATION = {}
 BAUDRATE = 115200
@@ -83,7 +84,8 @@ class Communication(Node):
         import serial
         for com_type, port in PORT_NAME.items():
             try:
-                ser = serial.Serial(port, BAUDRATE, timeout=TIMEOUT)
+                ser = serial.Serial(port, BAUDRATE, timeout=TIMEOUT, dsrdtr=False)
+                sleep(2) 
                 self.serial_ports[com_type] = ser
                 self.get_logger().info(f"Connected to {port} for {com_type.name}")
                 try:
@@ -132,6 +134,7 @@ class Communication(Node):
                             data += tampon.decode()
 
                     if data and len(data) == 28:
+                        data = data.lower()
 
                         self.get_logger().info(f"Received from {com_type.name}: {len(data)=} |{data=}|") if not is_odometry_data(data) else None
 

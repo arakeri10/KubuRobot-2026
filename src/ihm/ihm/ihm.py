@@ -20,8 +20,8 @@ program_tirette = [-1, 0, 1]
 # 0: Zone selectionné, en attante du début du match
 # 1: Match démarré
 
-WIDTH = 1000
-HEIGHT = 700
+WIDTH = 750
+HEIGHT = 500
 
 class ROS2Data(Node):
 
@@ -62,7 +62,9 @@ class ROS2GUI(Node):
         # Initialisation de l'interface graphique Tkinter
         self.fenetre = tk.Tk()
         self.fenetre.title("IHM Robot")
-        self.fenetre.geometry(f"{WIDTH}x{HEIGHT}")
+        # self.fenetre.geometry(f"{WIDTH}x{HEIGHT}")
+        self.fenetre.attributes("-fullscreen", True)
+
 
         self.image = Image.open(f"{os.getcwd()}/src/ihm/ihm/img/table.png")
         image = self.image.resize((WIDTH, HEIGHT), Image.LANCZOS)

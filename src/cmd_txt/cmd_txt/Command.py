@@ -72,9 +72,10 @@ class SubType(Enum):
     HORIZONTAL = auto()
 
     # STM Pump subtypes
-    ALL = auto()
-    TOP = auto()
-    BOTTOM = auto()
+    FRONT = auto()
+    REAR = auto()
+    LEFT = auto()
+    RIGHT = auto()
 
     # DYNAMIXEL subtypes
 
@@ -225,26 +226,26 @@ class Command():
                         self.type = Type.PUMP
                         match get_value(command[2]):
                             case 1:
-                                self.subtype = SubType.ALL
+                                self.subtype = SubType.FRONT
                             case 2:
-                                self.subtype = SubType.TOP
+                                self.subtype = SubType.REAR
                             case 3:
-                                self.subtype = SubType.BOTTOM
+                                self.subtype = SubType.LEFT
                             case 4:
-                                self.subtype = SubType.NONE
+                                self.subtype = SubType.RIGHT
                             case _:
                                 self.subtype = SubType.NONE
                     case "R":
                         self.type = Type.RELEASE
                         match get_value(command[2]):
                             case 1:
-                                self.subtype = SubType.ALL
+                                self.subtype = SubType.FRONT
                             case 2:
-                                self.subtype = SubType.TOP
+                                self.subtype = SubType.REAR
                             case 3:
-                                self.subtype = SubType.BOTTOM
+                                self.subtype = SubType.LEFT
                             case 4:
-                                self.subtype = SubType.NONE
+                                self.subtype = SubType.RIGHT
                             case _:
                                 self.subtype = SubType.NONE
             case "R":

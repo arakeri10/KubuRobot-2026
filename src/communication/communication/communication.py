@@ -17,8 +17,8 @@ from pubsub.com_dynamixel_pubsub import ComDynamixelPublisher
 from pubsub.tirette_pubsub import TiretteSubscriber
 
 
-PORT_NAME = {ComType.SENSOR: '/dev/STM32Capteur', ComType.ACTION: '/dev/ttyUSB1', ComType.MOTOR: '/dev/STM32Moteur'}
-VALIDE_LINK = {com_type: False for com_type in PORT_NAME.keys()}
+PORT_NAME = {ComType.ACTION: '/dev/STM32Action', ComType.MOTOR: '/dev/STM32Moteur'}
+VALIDE_LINK = PORT_NAME.fromkeys(PORT_NAME.keys(), False)
 GENERAL_INSTRUCTION_VALIDATION = {}
 BAUDRATE = 115200
 TIMEOUT = 10
@@ -129,7 +129,7 @@ class Communication(Node):
                     data = tampon.decode()
                     
                     if (data == "["):
-                        while (ser.in_waiting > 0 and data[-1:] != ']'):
+                        while (ser.in_waiting > 0 and not data.endswith("]")):
                             tampon = ser.read()
                             data += tampon.decode()
 

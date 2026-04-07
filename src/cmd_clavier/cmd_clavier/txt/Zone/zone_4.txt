@@ -1,0 +1,3 @@
+START;X112;Y112;OR-90
+#Zone de départ : X = 112 Y = 112 OR = -90
+U

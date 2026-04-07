@@ -4,7 +4,7 @@
   <name>cmd_txt</name>
   <version>1.0.0</version>
   <description>Main package for CDR 2025 robot</description>
-  <maintainer email="eceborg@arakeri.net">Arakeri10</maintainer>
+  <maintainer email="github@arakeri.net">Arakeri10</maintainer>
   <license>Apache-2.0</license>
 
   <exec_depend>rclpy</exec_depend>

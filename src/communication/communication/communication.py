@@ -62,6 +62,7 @@ class Communication(Node):
         self.last_general_command = ""
 
         self.dynamixel_commands: list[tuple[int, list[int], list[int]]] = [(-1, [], [])]
+        del self.dynamixel_commands[0]
 
         self.load_dynamixel_commands()
 

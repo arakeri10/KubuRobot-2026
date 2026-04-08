@@ -1,0 +1,12 @@
+zone_ramassage_5 B Y Y Y
+zone_ramassage_10 Y Y B Y
+zone_ramassage_7 B Y B Y
+zone_ramassage_8 Y Y B B
+zone_ramassage_6 Y B Y Y
+frigo_1 B B B B
+frigo_2 Y Y Y Y
+zone_ramassage_1 Y Y Y Y
+zone_ramassage_3 Y B Y B
+zone_ramassage_4 B Y B Y
+zone_ramassage_9 B Y B Y
+zone_ramassage_2 B B B B

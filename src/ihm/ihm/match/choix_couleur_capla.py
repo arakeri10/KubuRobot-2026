@@ -128,6 +128,20 @@ def _set_team(nom_zone):
     print(f"Equipe sélectionnée: {CURRENT_TEAM}")
 
 
+def retour(canvas, fenetre):
+    print("Retour au choix couleur")
+    canvas.delete("all")
+    from .choix_couleur import choix_couleur
+    choix_couleur(canvas, fenetre)
+
+
+def continuer(canvas, fenetre):
+    print("Continuer vers la sélection des capla")
+    canvas.delete("all")
+    # passer à l'écran suivant en important localement
+    from .choix_type_match import choix_type_match
+    choix_type_match(canvas, fenetre)
+
 def _zone_orientation(zone_nom):
     # Les 4 zones centrales sont affichées en horizontal.
     # Index concernés: 3, 4, 7, 8
@@ -346,18 +360,29 @@ def creer_zones(canvas, fenetre):
     global ZONE_COORDS_BY_NAME
 
     # --- NIDS ---
-    for nom, x1, y1, x2, y2, couleur in NIDS:
-        rect = canvas.create_rectangle(
-            x1, y1, x2, y2,
-            fill=couleur,
-            outline=couleur,
-            stipple="gray25"
-        )
-
-        canvas.tag_bind(
-            rect, CLICK_EVENT,
-            lambda e, n=nom: _set_team(n)
-        )
+    for idx, (nom, x1, y1, x2, y2, couleur) in enumerate(NIDS):
+        if idx == 0:
+            # Nid gauche : rouge, relié à retour()
+            rect = canvas.create_rectangle(
+                x1, y1, x2, y2,
+                fill="red",
+                outline="red"
+            )
+            canvas.tag_bind(
+                rect, CLICK_EVENT,
+                lambda e: retour(canvas, fenetre)
+            )
+        else:
+            # Nid droit : couleur d'origine, relié à continuer()
+            rect = canvas.create_rectangle(
+                x1, y1, x2, y2,
+                fill="green",
+                outline="green"
+            )
+            canvas.tag_bind(
+                rect, CLICK_EVENT,
+                lambda e: continuer(canvas, fenetre)
+            )
     
     # --- ZONES DE RAMASSAGE ---
     for nom, x1, y1, x2, y2, couleur in ZONES_RAMASSAGE:

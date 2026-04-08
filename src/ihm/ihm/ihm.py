@@ -4,7 +4,7 @@ import os
 import rclpy
 from rclpy.node import Node
 
-from ihm.match.choix_couleur_capla import choix_couleur_capla
+from ihm.menu_depart import menu
 
 from pubsub.ihm_pubsub import IHMPublisher
 from pubsub.tirette_pubsub import TirettePublisher
@@ -72,7 +72,7 @@ class ROS2GUI(Node):
         self.canvas.pack()
         #self.canvas.create_image(0, 0, anchor="nw", image=self.photo)
         #self.canvas.image = self.photo
-        choix_couleur_capla(self.canvas, self.fenetre)
+        menu(self.canvas, self.fenetre)
         self.fenetre.mainloop()
 
         

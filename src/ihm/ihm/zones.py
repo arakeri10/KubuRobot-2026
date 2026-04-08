@@ -189,6 +189,8 @@ def _clear_active_menu(canvas):
     ACTIVE_MENU_ITEMS = []
     ACTIVE_MENU_CAPLA_ITEMS = []
     ACTIVE_MENU_ZONE = None
+    # Redessine les zones de clic ramassage au-dessus de tout
+    dessiner_zones_click(canvas, None)
 
 
 def _draw_zone_capla_preview(canvas, zone_nom):
@@ -315,12 +317,28 @@ def _show_capla_for_zone(canvas, zone_nom):
 
 def _on_zone_ramassage_click(canvas, zone_nom, fenetre):
     _show_capla_for_zone(canvas, zone_nom)
-    demarrer_sequence(zone_nom, fenetre)
+    #demarrer_sequence(zone_nom, fenetre)
 
-
+def dessiner_zones_click(canvas, fenetre):
+# --- ZONES DE CLICK RAMASSAGE (TRANSPARENTE et AU-DESSUS DE TOUT) ---
+    # Créées à la fin pour être au-dessus de tout
+    for nom, x1, y1, x2, y2, couleur in ZONES_RAMASSAGE:
+        rect = canvas.create_rectangle(
+            x1 - MARGE_BORDURE, y1 - MARGE_BORDURE, x2 + MARGE_BORDURE, y2 + MARGE_BORDURE,
+            fill="",
+            outline="",
+            width=0
+        )
+        canvas.tag_raise(rect)
+        canvas.tag_bind(
+            rect, CLICK_EVENT, 
+            lambda e, n=nom: _on_zone_ramassage_click(canvas, n, fenetre)
+        )
 # =========================
 # Création des zones
 # =========================
+
+MARGE_BORDURE = 20
 def creer_zones(canvas, fenetre):
     global ZONE_COORDS_BY_NAME
 
@@ -337,7 +355,7 @@ def creer_zones(canvas, fenetre):
             rect, CLICK_EVENT,
             lambda e, n=nom: _set_team(n)
         )
-
+    
     # --- ZONES DE RAMASSAGE ---
     for nom, x1, y1, x2, y2, couleur in ZONES_RAMASSAGE:
         ZONE_COORDS_BY_NAME[nom] = (x1, y1, x2, y2)
@@ -347,11 +365,13 @@ def creer_zones(canvas, fenetre):
             outline=couleur,
             stipple="gray25"
         )
-
+        #redondant tkt, ca marche tres bien
         canvas.tag_bind(
             rect, CLICK_EVENT,
             lambda e, n=nom: _on_zone_ramassage_click(canvas, n, fenetre)
         )
+
+
 
     # --- ZONES DE DEPOT ---
     for nom, x1, y1, x2, y2, couleur in ZONES_DEPOT:

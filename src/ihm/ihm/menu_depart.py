@@ -1,9 +1,10 @@
 from PIL import Image, ImageTk
+import os
 from .match.type_match.zones import creer_zones
 from .match.choix_couleur import choix_couleur
 
-WIDTH = 1000
-HEIGHT = 700
+# WIDTH = 1000
+# HEIGHT = 700
 # =========================
 # MENU DE DÉPART
 # =========================
@@ -20,6 +21,12 @@ CHOIX_MENU = [
 # Création des boutons centrés
 # =========================
 def menu(canvas, fenetre):
+
+    image = Image.open(f"{os.getcwd()}/src/ihm/ihm/img/fonddecran.png")
+    photo = ImageTk.PhotoImage(image)
+
+    canvas.create_image(0, 0, anchor="nw", image=photo)
+    canvas.image = photo
 
     largeur_fenetre = int(canvas["width"])
     hauteur_fenetre = int(canvas["height"])

@@ -2,7 +2,8 @@
 # écran de sélection d'équipe
 # deux gros boutons sur la ligne du haut et "Retour" en bas
 # =============================================================================
-
+from PIL import Image, ImageTk
+import os
 
 def choix_couleur(canvas, fenetre):
     """Affiche deux zones cliquables bleue/jaune et un bouton retour.
@@ -13,7 +14,11 @@ def choix_couleur(canvas, fenetre):
 
     # efface ce qui était dessiné précédemment
     canvas.delete("all")
+    image = Image.open(f"{os.getcwd()}/src/ihm/ihm/img/fonddecran.png")
+    photo = ImageTk.PhotoImage(image)
 
+    canvas.create_image(0, 0, anchor="nw", image=photo)
+    canvas.image = photo
     w = int(canvas["width"])
     h = int(canvas["height"])
 
@@ -53,13 +58,14 @@ def choix_couleur(canvas, fenetre):
 
 def create_button(canvas, x1, y1, x2, y2, label, colour):
     rect = canvas.create_rectangle(
-        x1, y1, x2, y2, fill=colour, outline="black", width=2
+        x1, y1, x2, y2, fill=colour, stipple="gray75", outline="black", width=2
     )
     txt = canvas.create_text(
         (x1 + x2) / 2,
         (y1 + y2) / 2,
         text=label,
         fill="white",
+        
         font=("Arial", 16, "bold")
     )
     # associe l'action au clic
@@ -94,5 +100,5 @@ def action_menu(nom, fenetre, canvas):
         print("Retour au menu principal")
         canvas.delete("all")
         # lazy import to avoid circular dependency
-        from ..menu_depart import creer_butons
-        creer_butons(canvas, fenetre)
+        from ..menu_depart import menu
+        menu(canvas, fenetre)

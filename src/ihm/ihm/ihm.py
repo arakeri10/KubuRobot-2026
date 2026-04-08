@@ -4,7 +4,7 @@ import os
 import rclpy
 from rclpy.node import Node
 
-from ihm.zones import creer_zones
+from ihm.match.choix_couleur_capla import choix_couleur_capla
 
 from pubsub.ihm_pubsub import IHMPublisher
 from pubsub.tirette_pubsub import TirettePublisher
@@ -19,9 +19,7 @@ program_tirette = [-1, 0, 1]
 # -1: zone non sélectionnée
 # 0: Zone selectionné, en attante du début du match
 # 1: Match démarré
-
-WIDTH = 750
-HEIGHT = 500
+from ihm.constants import WIDTH, HEIGHT
 
 class ROS2Data(Node):
 
@@ -66,16 +64,15 @@ class ROS2GUI(Node):
         self.fenetre.attributes("-fullscreen", True)
 
 
-        self.image = Image.open(f"{os.getcwd()}/src/ihm/ihm/img/table.png")
-        image = self.image.resize((WIDTH, HEIGHT), Image.LANCZOS)
-        self.photo = ImageTk.PhotoImage(image)
+        #self.image = Image.open(f"{os.getcwd()}/src/ihm/ihm/img/table.png")
+        #image = self.image.resize((WIDTH, HEIGHT), Image.LANCZOS)
+        #self.photo = ImageTk.PhotoImage(image)
 
         self.canvas = tk.Canvas(self.fenetre, width=WIDTH, height=HEIGHT)
         self.canvas.pack()
-        self.canvas.create_image(0, 0, anchor="nw", image=self.photo)
-        self.canvas.image = self.photo
-
-        creer_zones(self.canvas, self.fenetre)
+        #self.canvas.create_image(0, 0, anchor="nw", image=self.photo)
+        #self.canvas.image = self.photo
+        choix_couleur_capla(self.canvas, self.fenetre)
         self.fenetre.mainloop()
 
         

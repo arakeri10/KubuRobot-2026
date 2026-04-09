@@ -2,6 +2,9 @@ from PIL import Image, ImageTk
 import os
 from .match.type_match.zones import creer_zones
 from .match.choix_couleur import choix_couleur
+from .template_tkinter import template
+from .statut.get_statut import get_all_statuts, create_status_bar, update_status_bar
+
 
 # WIDTH = 1000
 # HEIGHT = 700
@@ -22,12 +25,14 @@ CHOIX_MENU = [
 # =========================
 def menu(canvas, fenetre):
 
+
     image = Image.open(f"{os.getcwd()}/src/ihm/ihm/img/fonddecran.png")
     photo = ImageTk.PhotoImage(image)
 
     canvas.create_image(0, 0, anchor="nw", image=photo)
     canvas.image = photo
-
+    create_status_bar(canvas)
+    update_status_bar(canvas)
     largeur_fenetre = int(canvas["width"])
     hauteur_fenetre = int(canvas["height"])
 
@@ -93,13 +98,16 @@ def action_menu(nom, fenetre, canvas):
         choix_couleur(canvas, fenetre)
 
     elif nom == "Option Lidar":
-        print("Ouverture des options Lidar")
+        from .lidar.options_lidar import options_lidar
+        options_lidar(canvas, fenetre)
 
     elif nom == "Initialiser position initiale":
-        print("Initialisation de la position initiale")
+        from .init_position.init_position import gui_recalage
+        gui_recalage(canvas, fenetre)
 
     elif nom == "Data":
-        print("Affichage des données")
+        from .data.data import gui_data
+        gui_data(canvas, fenetre)
 
     elif nom == "Quitter":
         print("Fermeture de l'application")

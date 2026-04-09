@@ -4,6 +4,8 @@
 # =============================================================================
 from PIL import Image, ImageTk
 import os
+from ihm.constants import WIDTH, HEIGHT
+from ..statut.get_statut import get_all_statuts, create_status_bar, update_status_bar
 
 def choix_couleur(canvas, fenetre):
     """Affiche deux zones cliquables bleue/jaune et un bouton retour.
@@ -14,11 +16,14 @@ def choix_couleur(canvas, fenetre):
 
     # efface ce qui était dessiné précédemment
     canvas.delete("all")
+
     image = Image.open(f"{os.getcwd()}/src/ihm/ihm/img/fonddecran.png")
     photo = ImageTk.PhotoImage(image)
 
     canvas.create_image(0, 0, anchor="nw", image=photo)
     canvas.image = photo
+    create_status_bar(canvas)
+    update_status_bar(canvas)
     w = int(canvas["width"])
     h = int(canvas["height"])
 

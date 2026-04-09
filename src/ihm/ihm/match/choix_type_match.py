@@ -2,10 +2,13 @@
 # écran de sélection d'équipe
 # deux gros boutons sur la ligne du haut et "Retour" en bas
 # =============================================================================
-
+from PIL import Image, ImageTk
+import os
+from ihm.constants import WIDTH, HEIGHT
+from ..statut.get_statut import get_all_statuts, create_status_bar, update_status_bar
 
 def choix_type_match(canvas, fenetre):
-    """Affiche deux zones cliquables match libre/match strategie et un bouton retour.
+    """Affiche deux zones cliquables bleue/jaune et un bouton retour.
 
     Le canevas est utilisé pour dessiner ; la logique de clic est
     gérée via des bindings sur les rectangles et le texte correspondant.
@@ -14,6 +17,13 @@ def choix_type_match(canvas, fenetre):
     # efface ce qui était dessiné précédemment
     canvas.delete("all")
 
+    image = Image.open(f"{os.getcwd()}/src/ihm/ihm/img/fonddecran.png")
+    photo = ImageTk.PhotoImage(image)
+
+    canvas.create_image(0, 0, anchor="nw", image=photo)
+    canvas.image = photo
+    create_status_bar(canvas)
+    update_status_bar(canvas)
     w = int(canvas["width"])
     h = int(canvas["height"])
 
@@ -23,23 +33,23 @@ def choix_type_match(canvas, fenetre):
     btn_w = (w - 2 * margin - spacing) / 2
     btn_h = h * 0.7              # hauteur raisonnable
 
-    # coordonnées ``match libre`` (à gauche)
-    lx1 = margin
-    ly1 = margin
-    lx2 = lx1 + btn_w
-    ly2 = ly1 + btn_h
+    # coordonnées ``Bleu`` (à gauche)
+    bx1 = margin
+    by1 = margin
+    bx2 = bx1 + btn_w
+    by2 = by1 + btn_h
 
-    # coordonnées ``match strategie`` (à droite, séparé par spacing)
-    sx1 = lx2 + spacing
-    sx2 = sx1 + btn_w
-    sy1 = ly1
-    sy2 = ly2
+    # coordonnées ``Jaune`` (à droite, séparé par spacing)
+    yx1 = bx2 + spacing
+    yx2 = yx1 + btn_w
+    yy1 = by1
+    yy2 = by2
 
-    # rectangle match libre
-    create_button(canvas, lx1, ly1, lx2, ly2, "Match Libre", "green")
+    # rectangle bleu
+    create_button(canvas, bx1, by1, bx2, by2, "Strategie", "green")
 
-    # rectangle match strategie
-    create_button(canvas, sx1, sy1, sx2, sy2, "Match Strategie", "green")
+    # rectangle jaune
+    create_button(canvas, yx1, yy1, yx2, yy2, "Libre", "green")
 
     # bouton Retour en bas, largeur réduite
     rx1 = w * 0.25
@@ -53,13 +63,14 @@ def choix_type_match(canvas, fenetre):
 
 def create_button(canvas, x1, y1, x2, y2, label, colour):
     rect = canvas.create_rectangle(
-        x1, y1, x2, y2, fill=colour, outline="black", width=2
+        x1, y1, x2, y2, fill=colour, stipple="gray75", outline="black", width=2
     )
     txt = canvas.create_text(
         (x1 + x2) / 2,
         (y1 + y2) / 2,
         text=label,
-        fill="black",
+        fill="white",
+        
         font=("Arial", 16, "bold")
     )
     # associe l'action au clic
@@ -68,28 +79,27 @@ def create_button(canvas, x1, y1, x2, y2, label, colour):
 
 
 
+
 # =========================
 # Actions des boutons
 # =========================
 def action_menu(nom, fenetre, canvas):
 
-    if nom == "Match Libre":
+    if nom == "Libre":
         print("Match Libre sélectionné")
         canvas.delete("all")
         # afficher l'écran du match libre
         from .type_match.match_libre.match_libre import action
         action(fenetre, canvas)
 
-    elif nom == "Match Strategie":
+    elif nom == "Strategie":
         print("Match Strategie sélectionné")
         canvas.delete("all")
         from .type_match.match_strategie.match_strategie import action
         action(fenetre, canvas)
 
     elif nom == "Retour":
-        print("Retour au choix couleur")
-        canvas.delete("all")
-        from .choix_couleur import choix_couleur
-        choix_couleur(canvas, fenetre)
+        from .choix_couleur_capla import choix_couleur_capla
+        choix_couleur_capla(canvas, fenetre)
         
       

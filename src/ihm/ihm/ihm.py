@@ -44,11 +44,12 @@ class ROS2Data(Node):
         self.ihm_subscriber = IHMSubscriber()
         self.detected_robot_subscriber = DetectedRobotSubscriber()
 
-        while self.ihm_subscriber.start.data != self.zone:
-            self.ihm_publisher._publish(self.zone)
-            rclpy.spin_once(self.ihm_subscriber, timeout_sec=0.00000001)
+        if not os.environ.get('DISPLAY'):
+            while self.ihm_subscriber.start.data != self.zone:
+                self.ihm_publisher._publish(self.zone)
+                rclpy.spin_once(self.ihm_subscriber, timeout_sec=0.00000001)
             
-        self.get_logger().info(f"Zone de départ selectionnée : {self.ihm_subscriber.start.data}") 
+            self.get_logger().info(f"Zone de départ selectionnée : {self.ihm_subscriber.start.data}") 
 
 class ROS2GUI(Node):
     def __init__(self):

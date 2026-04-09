@@ -1,6 +1,7 @@
 from PIL import Image, ImageTk
 import os
 from ihm.constants import WIDTH, HEIGHT
+from .choix_couleur_capla_commande import envoyer_couleurs_capla
 
 
 CLICK_EVENT = "<Button-1>"
@@ -138,6 +139,11 @@ def retour(canvas, fenetre):
 def continuer(canvas, fenetre):
     print("Continuer vers la sélection des capla")
     canvas.delete("all")
+
+
+    # envoie des couleurs de capla par la commande
+    envoyer_couleurs_capla(CAPLA_COLORS_BY_ZONE)
+
     # passer à l'écran suivant en important localement
     from .choix_type_match import choix_type_match
     choix_type_match(canvas, fenetre)
@@ -253,7 +259,7 @@ def _show_capla_for_zone(canvas, zone_nom):
     _clear_active_menu(canvas)
 
     if zone_nom not in CAPLA_COLORS_BY_ZONE:
-        CAPLA_COLORS_BY_ZONE[zone_nom] = [CURRENT_TEAM] * CAPLA_COUNT
+        CAPLA_COLORS_BY_ZONE[zone_nom] = [CURRENT_TEAM for _ in range(CAPLA_COUNT)] 
 
     _draw_zone_capla_preview(canvas, zone_nom)
 

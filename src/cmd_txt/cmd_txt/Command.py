@@ -1,7 +1,7 @@
 from enum import Enum, auto
 
-class ComType(Enum):
 
+class ComType(Enum):
     NONE = 0
     MOTOR = auto()
     SENSOR = auto()
@@ -45,6 +45,10 @@ class Type(Enum):
 
     # Other commands
     TIRETTE = auto()
+
+    # IHM
+    ZONE_COLOR = auto()
+    STARTING_SIDE = auto()
 
     # Other
     NONE = auto()
@@ -99,6 +103,7 @@ class Doned(Enum):
     def __int__(self):
         return self.value
 
+
 comTypeCmdKey = {}
 for comtype in ComType:
     comTypeCmdKey[int(comtype)] = comtype
@@ -114,9 +119,11 @@ for subcmd in SubType:
 DonedCmdKey = {}
 for doned in Doned:
     DonedCmdKey[int(doned)] = doned
-    
+
+
 def get_value(string: str) -> int:
     return abs(int(string))
+
 
 class Command():
 
@@ -130,9 +137,9 @@ class Command():
         self.signed_value: list[bool] = [False for _ in range(4)]
 
         self.isDone: Doned = Doned.TODO
-                
+
         self.convert_command(commands)
-    
+
     @staticmethod
     def command_exist(command: str) -> bool:
         return not command or len(command) < 1
@@ -148,7 +155,7 @@ class Command():
     @staticmethod
     def is_wrong_value(value: list[str]) -> bool:
         return not all(v.isnumeric() for v in value)
-    
+
     def convert_command(self, command: str) -> None:
 
         if self.valid_command(command):
@@ -173,9 +180,11 @@ class Command():
                 self.com_type = ComType.ALL
                 self.type = Type.START
                 coordinates = command.split(';')
-                
-                self.value[0] = get_value(coordinates[1][1:]) if len(coordinates) > 1 and coordinates[1][1:].isnumeric() else 112
-                self.value[1] = get_value(coordinates[2][1:]) if len(coordinates) > 2 and coordinates[2][1:].isnumeric() else 112
+
+                self.value[0] = get_value(coordinates[1][1:]) if len(coordinates) > 1 and coordinates[1][
+                    1:].isnumeric() else 112
+                self.value[1] = get_value(coordinates[2][1:]) if len(coordinates) > 2 and coordinates[2][
+                    1:].isnumeric() else 112
                 if len(coordinates) > 3 and coordinates[3][3:].isnumeric():
                     self.value[2] = get_value(coordinates[3][3:])
                     self.signed_value[2] = coordinates[3][2] == '-'
@@ -216,7 +225,7 @@ class Command():
                         self.subtype = SubType.ODOMETER
                         self.value[0] = get_value(command[2:])
             case "P":
-                if self.is_small_command(command):    
+                if self.is_small_command(command):
                     self.type = Type.PUMP
                     self.subtype = SubType.NONE
                     return
@@ -292,10 +301,10 @@ class Command():
                 if self.is_small_command(coordinates):
                     self.subtype = SubType.NONE
                     return
-                
+
                 coordinates[0] = coordinates[0][1:]
                 coordinates[1] = coordinates[1][1:]
-                
+
                 if self.is_wrong_value(coordinates[0:2]):
                     self.value[0] = -1
                     self.signed_value[0] = False
@@ -326,6 +335,22 @@ class Command():
                 self.type = Type.DELAY
                 self.subtype = SubType.NONE
                 self.value[0] = get_value(command[1:])
+                self.signed_value[0] = False
+            case "Z":
+                self.com_type = ComType.NONE
+                self.type = Type.ZONE_COLOR
+                self.subtype = SubType.NONE
+                self.value[0] = get_value(command[1])
+                self.value[1] = get_value(command[2])
+                self.value[2] = get_value(command[3])
+                self.value[3] = get_value(command[4])
+                for i in range(4):
+                    self.signed_value[i] = False
+            case "X":
+                self.com_type = ComType.NONE
+                self.type = Type.STARTING_SIDE
+                self.subtype = SubType.NONE
+                self.value[0] = get_value(command[1])
                 self.signed_value[0] = False
             case _:
                 raise ValueError("Invalid command type")

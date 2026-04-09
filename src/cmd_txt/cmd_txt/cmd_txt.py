@@ -1,10 +1,10 @@
 import rclpy
 from rclpy.node import Node
-from cmd_txt.Command import Command, ComType, Type
+from cmd_txt.Command import Command, ComType, Type, Doned
 import os
 from time import sleep
 
-from pubsub.ihm_pubsub import IHMSubscriber
+from pubsub.ihm_pubsub import IHMSubscriber, IHMFeedbackPublisher
 from pubsub.tirette_pubsub import TiretteSubscriber
 from pubsub.timer_pubsub import TimerSubscriber
 
@@ -39,6 +39,8 @@ class cmd_txt(Node):
         self.command_list: list(Command) = []
         self.command_loaded = False
 
+        self.zone_color: list[list[int]] = [[3, 3, 3, 3] for _ in range(10)]
+
         # General Subscribers
         self.ihm_subscriber = IHMSubscriber()
         self.tirette_subscriber = TiretteSubscriber()
@@ -50,6 +52,7 @@ class cmd_txt(Node):
         self.dynamixel_feedback_subscriber = FeedbackDynamixelSubscriber()
         self.sensor_feedback_subscriber = FeedbackSensorSubscriber()
         self.general_feedback_subscriber = GeneralFeedbackSubscriber()
+        self.ihm_feedback_publisher = IHMFeedbackPublisher()
 
         # Every Instruction Publishers
         self.motor_instruction_publisher = InstructionMotorPublisher()
@@ -66,6 +69,8 @@ class cmd_txt(Node):
         self.last_dynamixel_feedback = None
         self.last_sensor_feedback = None
         self.last_general_feedback = None
+
+        self.last_ihm_data_received = None
 
         self.last_sended_command = None
 
@@ -119,6 +124,23 @@ class cmd_txt(Node):
     def handle_general_commands(self):
         if self.general_feedback_subscriber.feedback != self.last_general_feedback:
             self.last_general_feedback = self.general_feedback_subscriber.feedback
+
+    def handle_ihm_data(self):
+        if self.ihm_subscriber.start.data != self.last_ihm_data_received:
+            self.last_ihm_data_received = self.ihm_subscriber.start.data
+            self.get_logger().info(f"Nouvelle donnée IHM reçue: {self.last_ihm_data_received}")
+            self.process_ihm_data()
+
+    def process_ihm_data(self):
+        ihm_data = Command.decode(self.last_ihm_data_received)
+        if ihm_data is None:
+            self.get_logger().error(f"Donnée IHM invalide reçue: {self.last_ihm_data_received}")
+            return
+        self.get_logger().info(f"Donnée IHM décodée: {ihm_data}")
+        self.zone_color = ihm_data.value
+        self.get_logger().info(f"Couleurs des zones mises à jour: {self.zone_color}")
+        ihm_data.isDone = Doned.DONE
+        self.ihm_feedback_publisher._publish(ihm_data.encode())
 
     def handle_commands(self):
         self.handle_motor_commands()
@@ -263,6 +285,9 @@ def main(args=None):
 
         while cmd_node.tirette_subscriber.tirette == -1:
             idle_spin(cmd_node)
+
+            cmd_node.handle_ihm_data()
+
             cmd_node.command_loaded = False
         cmd_node.get_logger().info(f"Zone de départ selectionnée : {cmd_node.ihm_subscriber.start.data}")
 

@@ -235,6 +235,7 @@ class Command():
                                 self.subtype = SubType.RIGHT
                             case _:
                                 self.subtype = SubType.NONE
+                        self.value[0] = get_value(command[2])
                     case "R":
                         self.type = Type.RELEASE
                         match get_value(command[2]):
@@ -248,6 +249,7 @@ class Command():
                                 self.subtype = SubType.RIGHT
                             case _:
                                 self.subtype = SubType.NONE
+                        self.value[0] = get_value(command[2])
             case "R":
                 self.com_type = ComType.ALL
                 self.type = Type.CMD_RESET

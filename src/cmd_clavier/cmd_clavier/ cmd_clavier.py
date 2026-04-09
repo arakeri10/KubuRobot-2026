@@ -2,8 +2,8 @@ import rclpy
 from rclpy.node import Node
 from cmd_clavier.Command import Command, ComType, Type
 from time import sleep
-import threading
 
+from pubsub.keyboad_input import KeyboardInputSubscriber
 from pubsub.ihm_pubsub import IHMSubscriber
 from pubsub.tirette_pubsub import TiretteSubscriber
 from pubsub.timer_pubsub import TimerSubscriber
@@ -24,6 +24,7 @@ class CmdClavier(Node):
         self.command_list = []
         
         # General Subscribers
+        self.keyboard_subscriber = KeyboardInputSubscriber()
         self.ihm_subscriber = IHMSubscriber()
         self.tirette_subscriber = TiretteSubscriber()
         self.timer_subscriber = TimerSubscriber()
@@ -54,36 +55,27 @@ class CmdClavier(Node):
         self.last_sended_command = None
         self.time_back_to_zone = 13
 
-        # Lancement du Thread pour lire le clavier sans bloquer ROS
-        self.input_thread = threading.Thread(target=self.read_keyboard_input, daemon=True)
-        self.input_thread.start()
+        self.last_keyboard_input = ""
 
-    def read_keyboard_input(self):
-        """Thread fonctionnant en arrière-plan pour récupérer les inputs clavier"""
-        self.get_logger().info("Vous pouvez commencer à taper vos commandes.")
-        while rclpy.ok():
-            try:
-                line = input()
-                if not line:
-                    continue
-                
-                if "#" in line:
-                    line = line[:line.index("#")]
-                
-                cmd_str = line.strip()
-                if not cmd_str:
-                    continue
-                
-                command = Command(cmd_str)
-                self.command_list.append(command)
-                self.get_logger().info(f"Commande ajoutée à la file : [{command.encode()}]")
-                
-            except ValueError as e:
-                self.get_logger().error(f"Erreur lors du décodage de la commande '{cmd_str}': {e}")
-            except EOFError:
-                break
-            except Exception as e:
-                self.get_logger().error(f"Erreur inattendue clavier: {e}")
+    def handle_keyboard_commands(self):
+        current_input = self.keyboard_subscriber.start.data
+        if current_input and current_input != self.last_keyboard_input:
+            self.last_keyboard_input = current_input
+            
+            line = current_input.strip()
+            if "#" in line:
+                line = line[:line.index("#")]
+            
+            cmd_str = line.strip()
+            if cmd_str:
+                try:
+                    command = Command(cmd_str)
+                    self.command_list.append(command)
+                    self.get_logger().info(f"Commande clavier ajoutée à la file : [{command.encode()}]")
+                except ValueError as e:
+                    self.get_logger().error(f"Erreur lors du décodage de la commande '{cmd_str}': {e}")
+                except Exception as e:
+                    self.get_logger().error(f"Erreur inattendue clavier: {e}")
 
     def handle_sensor_commands(self):
         if self.sensor_feedback_subscriber.feedback != self.last_sensor_feedback:
@@ -106,6 +98,7 @@ class CmdClavier(Node):
             self.last_general_feedback = self.general_feedback_subscriber.feedback
 
     def handle_commands(self):
+        self.handle_keyboard_commands()
         self.handle_motor_commands()
         self.handle_action_commands()
         self.handle_dynamixel_commands()
@@ -196,6 +189,8 @@ class CmdClavier(Node):
 def idle_spin(cmd_node: CmdClavier):
     rclpy.spin_once(cmd_node.ihm_subscriber, timeout_sec=0.00000001)
     rclpy.spin_once(cmd_node.tirette_subscriber, timeout_sec=0.00000001)
+    rclpy.spin_once(cmd_node.keyboard_subscriber, timeout_sec=0.00000001)
+    cmd_node.handle_keyboard_commands()
 
 def match_spin(cmd_node: CmdClavier):
     rclpy.spin_once(cmd_node.motor_feedback_subscriber, timeout_sec=0.00000001)
@@ -206,6 +201,7 @@ def match_spin(cmd_node: CmdClavier):
     rclpy.spin_once(cmd_node.tirette_subscriber, timeout_sec=0.00000001)
     rclpy.spin_once(cmd_node.timer_subscriber, timeout_sec=0.00000001)
     rclpy.spin_once(cmd_node.general_feedback_subscriber, timeout_sec=0.00000001)
+    rclpy.spin_once(cmd_node.keyboard_subscriber, timeout_sec=0.00000001)
     
 def is_time_back_to_zone(cmd_node: CmdClavier):
     return cmd_node.timer_subscriber.time == cmd_node.back_to_zone

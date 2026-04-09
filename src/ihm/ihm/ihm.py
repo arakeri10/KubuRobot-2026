@@ -73,7 +73,7 @@ class ROS2GUI(Node):
         #self.canvas.create_image(0, 0, anchor="nw", image=self.photo)
         #self.canvas.image = self.photo
         menu(self.canvas, self.fenetre)
-        self.fenetre.mainloop()
+        #self.fenetre.mainloop()
 
         
 
@@ -91,18 +91,21 @@ def main(args=None):
     else:
         ros2_data = ROS2Data()
         ros2_data.get_logger().warning("Pas d'affichage graphique, interface Tkinter désactivée.")
-        
+
     bool_tirette = False
     rclpy.spin_once(ros2_data.ihm_subscriber, timeout_sec=0.00000001)
 
     while ros2_data.tirette_subscriber.tirette in program_tirette:
         rclpy.spin_once(ros2_data.ihm_subscriber, timeout_sec=0.00000001)
         rclpy.spin_once(ros2_data.tirette_subscriber, timeout_sec=0.00000001)
+        if os.environ.get('DISPLAY'):
+            ros2_gui.fenetre.update_idletasks()
+            ros2_gui.fenetre.update()
 
     ros2_data.get_logger().info("Arrêt de l'interface utilisateur")
     ros2_data.destroy_node()
     if os.environ.get('DISPLAY'):
-        ros2_gui.root.destroy()
+        ros2_gui.fenetre.destroy()
         ros2_gui.destroy_node()
     rclpy.shutdown()
 

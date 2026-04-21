@@ -1,3 +1,66 @@
-START;X112;Y112;OR-90
-#Zone de départ : X = 112 Y = 112 OR = -90
+START;X1890;Y2575;OR-180
+#Zone de départ : X = 1890 Y = 425 OR = -180
+# Match classique Jaune
+MS1
+# Arrivé à la première Zone
+C;X1205;Y2575
+OR+180
 U
+PP41
+PP42
+PP43
+PP44
+Y1
+D8
+Y1
+D7
+Y1
+U
+C;X800;Y2555
+U
+D9
+Y1
+PR41
+PR42
+PR43
+PR44
+Y1
+D7
+Y1
+U
+# Arrivé à la deuxièmé Zone
+C;X419;Y2555
+U
+Y1
+PP41
+PP42
+PP43
+PP44
+Y1
+D8
+Y1
+D7
+Y1
+U
+OR+90
+C;X419;Y2300
+OR+90
+U
+D9
+Y1
+PR41
+PR42
+PR43
+PR44
+Y1
+D7
+Y1
+U
+C;X419;Y2000
+# Retour à la zone de départ
+OR+45
+C;X1400;Y2600
+OR+0
+C;X1750;Y2700
+OR+0
+FIN

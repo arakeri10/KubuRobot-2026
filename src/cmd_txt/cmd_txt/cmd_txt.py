@@ -13,6 +13,7 @@ from pubsub.action_pubsub import FeedbackActionSubscriber, InstructionActionPubl
 from pubsub.dynamixel_pubsub import FeedbackDynamixelSubscriber, InstructionDynamixelPublisher
 from pubsub.sensor_pubsub import FeedbackSensorSubscriber, InstructionSensorPublisher
 from pubsub.general_instruction_pubsub import GeneralFeedbackSubscriber, GeneralInstructionsPublisher
+from pubsub.zone_data_pubsub import ZoneDataSubscriber
 
 program_tirette = [-1, 0, 1]  
 # -1: zone non sélectionnée
@@ -30,6 +31,14 @@ program_tirette = [-1, 0, 1]
 	     ****************
 	   0/0		SC
 """
+"""
+Ordre des numéro pompes
+[3, 2, 1, 4]
+"""
+ZONE_POSSIBLE = {"0": [1, 1, 2, 2], "1": [1, 2, 1, 2], "2": [2, 1, 1, 2], 
+                 "3": [2, 2, 1, 1], "4": [2, 1, 2, 1], "5": [1, 2, 2, 1]}
+ZONE_GET = []
+
 
 class cmd_txt(Node):
     
@@ -40,11 +49,13 @@ class cmd_txt(Node):
         self.command_loaded = False
 
         self.zone_color: list[list[int]] = [[3, 3, 3, 3] for _ in range(10)]
+        self.color = 2
 
         # General Subscribers
         self.ihm_subscriber = IHMSubscriber()
         self.tirette_subscriber = TiretteSubscriber()
         self.timer_subscriber = TimerSubscriber()
+        self.zone_data_subscriber = ZoneDataSubscriber()
 
         # Every Feedback Subscribers
         self.motor_feedback_subscriber = FeedbackMotorSubscriber()
@@ -71,6 +82,7 @@ class cmd_txt(Node):
         self.last_general_feedback = None
 
         self.last_ihm_data_received = None
+        self.zone_data_received = ""
 
         self.last_sended_command = None
 
@@ -95,10 +107,25 @@ class cmd_txt(Node):
                     self.get_logger().warning("Ligne videe ou commentée ignorée")
                     continue
                 try:
+                    if command.startswith("PP"):
+                        ZONE_GET.append(command[-1])
                     command = Command(command)
                     self.command_list.append(command)
                 except ValueError as e:
-                    self.get_logger().error(f"Erreur lors du décodage de la commande '{command}': {e}")
+                     self.get_logger().error(f"Erreur lors du décodage de la commande '{command}': {e}")
+
+        # temp_lst = [data for data in command_list]
+        # for i, data in enumerate(self.command_list):
+        #     if data.type == Type.RELEASE:
+        #         cmd = data
+        #         temp_lst.pop(i)
+        #         id = i
+        #         for pos, color in enumerate(self.zone_color[ZONE_GET[0]]):
+        #             if color == self.color:
+        #                 cmd.value[0] = pos
+        #                 temp_lst.insert(id,)
+        #                 id += 1
+        #         ZONE_GET.pop(0)
                     
         self.command_loaded = True
         self.get_logger().info(f"{len(self.command_list)} commandes chargées depuis {files}")
@@ -237,21 +264,33 @@ class cmd_txt(Node):
             if not self.is_current_command_none() and self.current_command.type == Type.DELAY:
                 self.get_logger().info("Début du délai de la commande suivante")
 
-                sleep(self.current_command.value[0])
+                sleep(self.current_command.value[0]/1000)
 
                 self.get_logger().info("Fin du délai")
 
                 self.command_list.pop(0)
 
-                self.current_command = self.command_list[0] if self.has_commands() else None  
+                self.current_command = self.command_list[0] if self.has_commands() else None
 
     def back_to_zone(self):
         # TODO programme de retour en zone
         pass
 
+    def handle_man_zone_data(self):
+        if self.zone_data_subscriber.feedback != self.zone_data_received:
+            self.zone_data_received = self.zone_data_subscriber.feedback
+            zone = self.zone_data_received.split(":")
+            for i, data in enumerate(zone):
+                self.zone_color[i] = ZONE_POSSIBLE[f"{data}"]
+            self.get_logger().info(f"Données de la zone mises à jour: {self.zone_color}")
+        if self.ihm_subscriber.start.data != self.color:
+            self.color = self.ihm_subscriber.start.data
+            self.get_logger().info(f"New color: {self.color}")
+
 def idle_spin(cmd_node: cmd_txt):
     rclpy.spin_once(cmd_node.ihm_subscriber, timeout_sec=0.00000001)
     rclpy.spin_once(cmd_node.tirette_subscriber, timeout_sec=0.00000001)
+    rclpy.spin_once(cmd_node.zone_data_subscriber, timeout_sec=0.00000001)  
 
 def match_spin(cmd_node: cmd_txt):
     rclpy.spin_once(cmd_node.motor_feedback_subscriber, timeout_sec=0.00000001)
@@ -276,6 +315,7 @@ def start_match(cmd_node: cmd_txt):
             if is_time_back_to_zone(cmd_node):
                 cmd_node.back_to_zone()
             match_spin(cmd_node)
+        
 
 def main(args=None):
     rclpy.init(args=args)
@@ -286,7 +326,10 @@ def main(args=None):
         while cmd_node.tirette_subscriber.tirette == -1:
             idle_spin(cmd_node)
 
-            cmd_node.handle_ihm_data()
+            cmd_node.handle_man_zone_data()
+
+            if os.environ.get('DISPLAY'):
+                cmd_node.handle_ihm_data()
 
             cmd_node.command_loaded = False
         cmd_node.get_logger().info(f"Zone de départ selectionnée : {cmd_node.ihm_subscriber.start.data}")

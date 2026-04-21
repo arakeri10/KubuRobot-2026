@@ -20,7 +20,7 @@ class IHMSubscriber(Node):
         self.subscription = self.create_subscription(String, 'ihm_data', self.listener_callback, 10)
         self.subscription  # prevent unused variable warning
         self.start = String()
-        self.start.data = ""
+        self.start.data = "-1"
 
     def listener_callback(self, zone_start: String):
         self.start.data = zone_start.data

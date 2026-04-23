@@ -1,6 +1,6 @@
 import rclpy
 from rclpy.node import Node
-from cmd_txt.Command import Command, ComType, Type, Doned
+from cmd_txt.Command import Command, ComType, Type, SubType, Doned
 import os
 from time import sleep
 
@@ -35,8 +35,11 @@ program_tirette = [-1, 0, 1]
 Ordre des numéro pompes
 [3, 2, 1, 4]
 """
-ZONE_POSSIBLE = {"0": [1, 1, 2, 2], "1": [1, 2, 1, 2], "2": [2, 1, 1, 2], 
+ZONE_POSSIBLE = {"0": [1, 1, 2, 2], "1": [1, 2, 1, 2], "2": [2, 1, 1, 2],
                  "3": [2, 2, 1, 1], "4": [2, 1, 2, 1], "5": [1, 2, 2, 1]}
+
+HAND_POS = {SubType.FRONT: 1, SubType.REAR: 2, SubType.LEFT: 3, SubType.RIGHT: 4}
+POMP_POS = {"0": "3", "1": "2", "2": "1", "3": "4"}
 ZONE_GET = []
 
 
@@ -104,28 +107,36 @@ class cmd_txt(Node):
                 command = line.strip()
 
                 if not command:
-                    self.get_logger().warning("Ligne videe ou commentée ignorée")
+                    print("Ligne videe ou commentée ignorée")
                     continue
                 try:
                     if command.startswith("PP"):
-                        ZONE_GET.append(command[-1])
+                        ZONE_GET.append(int(command[-1]))
+                        for i in range(1, 4):
+                            self.command_list.append(Command(f"PP{command[2]}{i}"))
+                            self.command_list.append(Command("Y100"))
+                        self.command_list.append(Command(f"PP{command[2]}{4}"))
+                        continue
                     command = Command(command)
                     self.command_list.append(command)
                 except ValueError as e:
-                     self.get_logger().error(f"Erreur lors du décodage de la commande '{command}': {e}")
+                    print(f"Erreur lors du décodage de la commande '{command}': {e}")
 
-        # temp_lst = [data for data in command_list]
-        # for i, data in enumerate(self.command_list):
-        #     if data.type == Type.RELEASE:
-        #         cmd = data
-        #         temp_lst.pop(i)
-        #         id = i
-        #         for pos, color in enumerate(self.zone_color[ZONE_GET[0]]):
-        #             if color == self.color:
-        #                 cmd.value[0] = pos
-        #                 temp_lst.insert(id,)
-        #                 id += 1
-        #         ZONE_GET.pop(0)
+        temp_lst = [data for data in self.command_list]
+        for i, data in enumerate(self.command_list):
+            if data.type == Type.RELEASE:
+                idx = temp_lst.index(data)
+                temp_lst.pop(idx)
+                for pos, color in enumerate(self.zone_color[ZONE_GET[0]-1]):
+                    if color == (2 if int(self.color) % 2 else 1):
+                        temp_lst.insert(idx, Command(f"PR{HAND_POS[data.subtype]}{POMP_POS[str(pos)]}"))
+                        idx += 1
+                    else:
+                        temp_lst.insert(-2, Command(f"PR{HAND_POS[data.subtype]}{POMP_POS[str(pos)]}"))
+
+                ZONE_GET.pop(0)
+        self.command_list.clear()
+        self.command_list.extend(temp_lst)
                     
         self.command_loaded = True
         self.get_logger().info(f"{len(self.command_list)} commandes chargées depuis {files}")
@@ -151,23 +162,6 @@ class cmd_txt(Node):
     def handle_general_commands(self):
         if self.general_feedback_subscriber.feedback != self.last_general_feedback:
             self.last_general_feedback = self.general_feedback_subscriber.feedback
-
-    def handle_ihm_data(self):
-        if self.ihm_subscriber.start.data != self.last_ihm_data_received:
-            self.last_ihm_data_received = self.ihm_subscriber.start.data
-            self.get_logger().info(f"Nouvelle donnée IHM reçue: {self.last_ihm_data_received}")
-            self.process_ihm_data()
-
-    def process_ihm_data(self):
-        ihm_data = Command.decode(self.last_ihm_data_received)
-        if ihm_data is None:
-            self.get_logger().error(f"Donnée IHM invalide reçue: {self.last_ihm_data_received}")
-            return
-        self.get_logger().info(f"Donnée IHM décodée: {ihm_data}")
-        self.zone_color = ihm_data.value
-        self.get_logger().info(f"Couleurs des zones mises à jour: {self.zone_color}")
-        ihm_data.isDone = Doned.DONE
-        self.ihm_feedback_publisher._publish(ihm_data.encode())
 
     def handle_commands(self):
         self.handle_motor_commands()
@@ -269,6 +263,7 @@ class cmd_txt(Node):
                 self.get_logger().info("Fin du délai")
 
                 self.command_list.pop(0)
+                self.get_logger().info(f"Next Commande : {self.command_list[0]}")
 
                 self.current_command = self.command_list[0] if self.has_commands() else None
 
@@ -327,9 +322,6 @@ def main(args=None):
             idle_spin(cmd_node)
 
             cmd_node.handle_man_zone_data()
-
-            if os.environ.get('DISPLAY'):
-                cmd_node.handle_ihm_data()
 
             cmd_node.command_loaded = False
         cmd_node.get_logger().info(f"Zone de départ selectionnée : {cmd_node.ihm_subscriber.start.data}")

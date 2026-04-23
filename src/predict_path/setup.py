@@ -24,6 +24,7 @@ setup(
     },
     entry_points={
         'console_scripts': [
+            'predict_path = predict_path.predict_path:main',
         ],
     },
 )

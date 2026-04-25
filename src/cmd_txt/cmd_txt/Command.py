@@ -8,6 +8,7 @@ class ComType(Enum):
     ACTION = auto()
     DYNAMIXEL = auto()
     ALL = auto()
+    PREDICT_PATH = auto()
 
     def __int__(self):
         return self.value
@@ -54,6 +55,9 @@ class Type(Enum):
     NONE = auto()
 
     DELAY = auto()
+
+    # predict_path commands
+    PATH_REQUEST = auto()
 
     def __int__(self):
         return self.value
@@ -352,6 +356,15 @@ class Command():
                 self.subtype = SubType.NONE
                 self.value[0] = get_value(command[1])
                 self.signed_value[0] = False
+            case "W":
+                self.com_type = ComType.PREDICT_PATH
+                self.type = Type.PATH_REQUEST
+                self.subtype = SubType.NONE
+                coordinates = command.split(';')
+                self.value[0] = get_value(coordinates[1][1:]) if len(coordinates) > 1 and coordinates[1][1:].isnumeric() else 0
+                self.value[1] = get_value(coordinates[2][1:]) if len(coordinates) > 2 and coordinates[2][1:].isnumeric() else 0
+                self.signed_value[0] = False
+                self.signed_value[1] = False
             case _:
                 raise ValueError("Invalid command type")
 

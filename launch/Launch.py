@@ -101,5 +101,11 @@ def generate_launch_description():
              package='lidar',
              executable='lidar',
              name='lidar'
-         )
+         ),
+        Node(
+            package='predict_path',
+            executable='predict_path',
+            name='predict_path',
+            output='screen'
+        ),
     ])

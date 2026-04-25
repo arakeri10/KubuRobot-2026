@@ -14,6 +14,8 @@ from pubsub.dynamixel_pubsub import FeedbackDynamixelSubscriber, InstructionDyna
 from pubsub.sensor_pubsub import FeedbackSensorSubscriber, InstructionSensorPublisher
 from pubsub.general_instruction_pubsub import GeneralFeedbackSubscriber, GeneralInstructionsPublisher
 from pubsub.zone_data_pubsub import ZoneDataSubscriber
+from pubsub.path_pubsub import PathRequestPublisher, PathResponseSubscriber
+from pubsub.odometry_pubsub import OdometrySubscriber
 
 program_tirette = [-1, 0, 1]  
 # -1: zone non sélectionnée
@@ -74,6 +76,13 @@ class cmd_txt(Node):
         self.dynamixel_instruction_publisher = InstructionDynamixelPublisher()
         self.sensor_instruction_publisher = InstructionSensorPublisher()
         self.general_instruction_publisher = GeneralInstructionsPublisher()
+
+        # predict_path
+        self.path_request_publisher = PathRequestPublisher()
+        self.path_response_subscriber = PathResponseSubscriber()
+        self.odometry_subscriber = OdometrySubscriber()
+        self.path_request_pending = False
+        self.last_path_response = None
 
         self.current_command = None
 
@@ -163,12 +172,21 @@ class cmd_txt(Node):
         if self.general_feedback_subscriber.feedback != self.last_general_feedback:
             self.last_general_feedback = self.general_feedback_subscriber.feedback
 
+    def handle_path_response(self):
+        current = self.path_response_subscriber.path
+        if current != self.last_path_response:
+            self.last_path_response = current
+            if self.path_request_pending:
+                self.path_request_pending = False
+                self.get_logger().info(f"Réponse predict_path reçue: {len(current)} waypoints")
+
     def handle_commands(self):
         self.handle_motor_commands()
         self.handle_action_commands()
         self.handle_dynamixel_commands()
         self.handle_sensor_commands()
         self.handle_general_commands()
+        self.handle_path_response()
 
     def is_current_command_none(self):
         return self.current_command is None
@@ -205,6 +223,16 @@ class cmd_txt(Node):
             case ComType.ALL:
                 self.general_instruction_publisher._publish(self.current_command.encode())
 
+            case ComType.PREDICT_PATH:
+                sx = self.odometry_subscriber.odometry.x
+                sy = self.odometry_subscriber.odometry.y
+                gx = self.current_command.value[0]
+                gy = self.current_command.value[1]
+                self.last_path_response = self.path_response_subscriber.path
+                self.path_request_pending = True
+                self.path_request_publisher._publish(sx, sy, gx, gy)
+                self.get_logger().info(f"Requête de chemin envoyée: start=({sx:.1f}, {sy:.1f}) goal=({gx}, {gy})")
+
             case _:
                 self.get_logger().error(f"Type de commande inconnu: {self.current_command.com_type}")
 
@@ -223,7 +251,14 @@ class cmd_txt(Node):
     def is_general_feedback_matching(self):
         return self.general_feedback_subscriber.feedback == f"{self.current_command.feedback_command()}"
 
+    def is_path_response_matching(self):
+        if self.current_command.com_type != ComType.PREDICT_PATH:
+            return False
+        return not self.path_request_pending
+
     def feedback_matches(self):
+        if self.current_command.com_type == ComType.PREDICT_PATH:
+            return self.is_path_response_matching()
         return self.is_motor_feedback_matching() or \
                self.is_action_feedback_matching() or \
                self.is_dynamixel_feedback_matching() or \
@@ -238,6 +273,18 @@ class cmd_txt(Node):
         self.command_loaded = False
         self.current_command = None
 
+    def inject_path_waypoints(self):
+        waypoints = self.last_path_response or []
+        if not waypoints:
+            self.get_logger().warn("predict_path: aucun chemin trouvé, déplacement ignoré.")
+            return
+        move_commands = [
+            Command(f"C;X{int(wp['x'])};Y{int(wp['y'])}")
+            for wp in waypoints[1:]  # skip first point = position actuelle du robot
+        ]
+        self.command_list = move_commands + self.command_list
+        self.get_logger().info(f"Chemin injecté: {len(move_commands)} waypoints")
+
     def next_command(self):
 
         if self.is_current_command_none():
@@ -251,9 +298,19 @@ class cmd_txt(Node):
                 self.all_commands_executed()
                 return
 
+            completed_command = self.current_command
             self.command_list.pop(0)
 
-            self.current_command = self.command_list[0] if self.has_commands() else None    
+            if completed_command.type == Type.START:
+                self.odometry_subscriber.odometry.x = float(completed_command.value[0])
+                self.odometry_subscriber.odometry.y = float(completed_command.value[1])
+                self.get_logger().info(
+                    f"Position initiale odométrie: ({completed_command.value[0]}, {completed_command.value[1]})")
+
+            if completed_command.com_type == ComType.PREDICT_PATH:
+                self.inject_path_waypoints()
+
+            self.current_command = self.command_list[0] if self.has_commands() else None
 
             if not self.is_current_command_none() and self.current_command.type == Type.DELAY:
                 self.get_logger().info("Début du délai de la commande suivante")
@@ -296,6 +353,8 @@ def match_spin(cmd_node: cmd_txt):
     rclpy.spin_once(cmd_node.tirette_subscriber, timeout_sec=0.00000001)
     rclpy.spin_once(cmd_node.timer_subscriber, timeout_sec=0.00000001)
     rclpy.spin_once(cmd_node.general_feedback_subscriber, timeout_sec=0.00000001)
+    rclpy.spin_once(cmd_node.path_response_subscriber, timeout_sec=0.00000001)
+    rclpy.spin_once(cmd_node.odometry_subscriber, timeout_sec=0.00000001)
     
 def is_time_back_to_zone(cmd_node: cmd_txt):
     return cmd_node.timer_subscriber.time == cmd_node.back_to_zone

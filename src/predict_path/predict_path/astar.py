@@ -1,12 +1,13 @@
 import heapq
 import math
+from collections import deque
 
 CELL_FREE = 0
 CELL_RESTRICTED = 1
 CELL_FORBIDDEN = 2
 
 COST_FREE = 1.0
-COST_RESTRICTED = 10.0
+COST_RESTRICTED = 100.0
 
 
 def build_grid(
@@ -59,6 +60,37 @@ def cell_to_world(row: int, col: int, cell_size: int) -> tuple[float, float]:
     return (col + 0.5) * cell_size, (row + 0.5) * cell_size
 
 
+def _nearest_free_cell(
+    grid: list[list[int]], row: int, col: int
+) -> tuple[int, int] | None:
+    """
+    BFS depuis (row, col) pour trouver la cellule libre la plus proche.
+    Utilisé quand le départ ou l'arrivée tombe dans la marge d'inflation
+    d'une zone interdite (le robot y est physiquement valide, mais la
+    cellule est marquée FORBIDDEN à cause du gonflement des obstacles).
+    """
+    rows = len(grid)
+    cols = len(grid[0]) if rows else 0
+    if grid[row][col] != CELL_FORBIDDEN:
+        return row, col
+
+    visited: set[tuple[int, int]] = {(row, col)}
+    queue: deque[tuple[int, int]] = deque([(row, col)])
+    DIRS = ((-1, 0), (1, 0), (0, -1), (0, 1),
+            (-1, -1), (-1, 1), (1, -1), (1, 1))
+
+    while queue:
+        r, c = queue.popleft()
+        for dr, dc in DIRS:
+            nr, nc = r + dr, c + dc
+            if (nr, nc) not in visited and 0 <= nr < rows and 0 <= nc < cols:
+                visited.add((nr, nc))
+                if grid[nr][nc] != CELL_FORBIDDEN:
+                    return nr, nc
+                queue.append((nr, nc))
+    return None
+
+
 def a_star(
     grid: list[list[int]],
     start: tuple[float, float],
@@ -69,6 +101,8 @@ def a_star(
     8-directional A* on the cost grid.
 
     start / goal are world coordinates (x, y) in mm.
+    Si le départ ou l'arrivée tombent dans la marge d'inflation d'un obstacle
+    (cellule FORBIDDEN), la cellule libre la plus proche est utilisée à la place.
     Returns a list of (x, y) waypoints from start to goal,
     or an empty list if no path exists.
     """
@@ -78,8 +112,19 @@ def a_star(
     sr, sc = world_to_cell(start[0], start[1], cell_size, rows, cols)
     gr, gc = world_to_cell(goal[0], goal[1], cell_size, rows, cols)
 
-    if grid[sr][sc] == CELL_FORBIDDEN or grid[gr][gc] == CELL_FORBIDDEN:
-        return []
+    # Si départ ou arrivée dans une cellule interdite → cellule libre la plus proche
+    if grid[sr][sc] == CELL_FORBIDDEN:
+        result = _nearest_free_cell(grid, sr, sc)
+        if result is None:
+            return []
+        sr, sc = result
+
+    if grid[gr][gc] == CELL_FORBIDDEN:
+        result = _nearest_free_cell(grid, gr, gc)
+        if result is None:
+            return []
+        gr, gc = result
+
     if (sr, sc) == (gr, gc):
         return [start, goal]
 
@@ -171,3 +216,34 @@ def smooth_path(
         i = j
 
     return smoothed
+
+
+def remove_collinear(
+    path: list[tuple[float, float]],
+    epsilon_mm: float = 1.0,
+) -> list[tuple[float, float]]:
+    """
+    Supprime les waypoints intermédiaires alignés sur une même droite.
+    Pour chaque triplet (dernier point gardé, point courant, point suivant),
+    on calcule la distance perpendiculaire du point courant à la droite
+    formée par ses deux voisins. Si elle est inférieure à epsilon_mm,
+    le point est redondant et retiré.
+    Seul le dernier point d'une séquence colinéaire est conservé.
+    """
+    if len(path) <= 2:
+        return path
+
+    result = [path[0]]
+    for i in range(1, len(path) - 1):
+        ax, ay = result[-1]
+        bx, by = path[i]
+        cx, cy = path[i + 1]
+        # Distance perpendiculaire de B à la droite (A → C)
+        cross = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+        ac = math.sqrt((cx - ax) ** 2 + (cy - ay) ** 2)
+        perp = abs(cross) / ac if ac > 0 else 0.0
+        if perp > epsilon_mm:
+            result.append(path[i])
+
+    result.append(path[-1])
+    return result

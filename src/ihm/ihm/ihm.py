@@ -1,114 +1,1025 @@
-import tkinter as tk
-from PIL import Image, ImageTk
+#!/usr/bin/env python3
+"""IHM CDR2026 – Interface robot avec sélection couleur, zones kapla et match."""
+
+import math
 import os
-import rclpy
-from rclpy.node import Node
+import tkinter as tk
+from time import sleep
 
-from ihm.menu_depart import menu
+# ── Données zones ─────────────────────────────────────────────────────────
+# Ordre des couleurs des kaplas vu depuis la gauche de la zone
+# (zone à droite du robot, perpendiculaire) : 1 = kapla Bleu, 2 = kapla Jaune
+ZONE_POSSIBLE = {
+    "0": [1, 1, 2, 2],
+    "1": [1, 2, 1, 2],
+    "2": [2, 1, 1, 2],
+    "3": [2, 2, 1, 1],
+    "4": [2, 1, 2, 1],
+    "5": [1, 2, 2, 1],
+}
+NUM_ZONES = 6
 
-from pubsub.ihm_pubsub import IHMPublisher
-from pubsub.tirette_pubsub import TirettePublisher
+# ── Thème ─────────────────────────────────────────────────────────────────
+VERT        = "#4CAF50"
+VERT_F      = "#2E7D32"
+ROUGE       = "#D32F2F"
+BLEU        = "#1565C0"
+ORANGE      = "#F57C00"
+GRIS        = "#78909C"
+NOIR        = "#212121"
+FOND        = "#ECEFF1"
+BTN_FG      = "white"
+BLEU_KAPLA  = "#1565C0"
+JAUNE_KAPLA = "#F9A825"
+CARD_BG     = "#CFD8DC"
+CARD_HOVER  = "#B0BEC5"
 
-from pubsub.odometry_pubsub import OdometrySubscriber
-from pubsub.timer_pubsub import TimerSubscriber
-from pubsub.tirette_pubsub import TiretteSubscriber
-from pubsub.ihm_pubsub import IHMSubscriber
-from pubsub.detected_robot_pubsub import DetectedRobotSubscriber
+F_TITRE  = ("Arial", 17, "bold")
+F_BTN    = ("Arial", 13, "bold")
+F_BTN_SM = ("Arial", 11)
+F_STATUS = ("Arial", 9)
+F_LABEL  = ("Arial", 11)
+F_XL     = ("Arial", 22, "bold")
 
-program_tirette = [-1, 0, 1]  
-# -1: zone non sélectionnée
-# 0: Zone selectionné, en attante du début du match
-# 1: Match démarré
-from ihm.constants import WIDTH, HEIGHT
+# ── ROS2 / Mock automatique ───────────────────────────────────────────────
+_HAS_ROS = True
+try:
+    import rclpy
+    from rclpy.node import Node
+    from pubsub.ihm_pubsub import IHMPublisher, IHMSubscriber
+    from pubsub.tirette_pubsub import TirettePublisher, TiretteSubscriber
+    from pubsub.odometry_pubsub import OdometrySubscriber
+    from pubsub.timer_pubsub import TimerSubscriber
+    from pubsub.detected_robot_pubsub import DetectedRobotSubscriber
+    from pubsub.zone_data_pubsub import ZoneDataPublisher
+    _HAS_ROS = True
+except ImportError:
+    pass
 
+if not _HAS_ROS:
+    from types import SimpleNamespace
+
+    rclpy = SimpleNamespace(
+        init=lambda args=None: None,
+        shutdown=lambda: None,
+        ok=lambda: True,
+        spin_once=lambda node, timeout_sec=0: None,
+    )
+
+    class Node:
+        def __init__(self, name=''):
+            pass
+        def get_logger(self):
+            return SimpleNamespace(info=print, warning=print)
+        def declare_parameter(self, *a, **kw):
+            pass
+        def get_parameter(self, n):
+            return SimpleNamespace(
+                get_parameter_value=lambda: SimpleNamespace(integer_value=0))
+        def destroy_node(self):
+            pass
+
+
+# ── Nœud ROS2 ─────────────────────────────────────────────────────────────
 class ROS2Data(Node):
-
     def __init__(self):
-        super().__init__('ROS2Data')
-
-        self.get_logger().info("Initialisation du nœud ROS2Data")
-
-        # Récupération des paramètres
+        super().__init__('ros2_ihm')
         self.declare_parameter("Starting", -1)
         self.zone = self.get_parameter('Starting').get_parameter_value().integer_value
+
         if self.zone is None:
             self.zone = 0
         self.get_logger().info(f"Zone de démarage du robot : {self.zone}")
 
-        self.ihm_publisher = IHMPublisher()
-        self.tirette_publisher = TirettePublisher()
-        
-        self.odometry_subscriber = OdometrySubscriber()
-        self.timer_subscriber = TimerSubscriber()
-        self.tirette_subscriber = TiretteSubscriber()
-        self.ihm_subscriber = IHMSubscriber()
+        self.ihm_publisher             = IHMPublisher()
+        self.zone_data_publisher       = ZoneDataPublisher()
+        self.tirette_publisher         = TirettePublisher()
+        self.odometry_subscriber       = OdometrySubscriber()
+        self.timer_subscriber          = TimerSubscriber()
+        self.tirette_subscriber        = TiretteSubscriber()
+        self.ihm_subscriber            = IHMSubscriber()
         self.detected_robot_subscriber = DetectedRobotSubscriber()
+        self.match_started             = False
 
-        if not os.environ.get('DISPLAY'):
-            while self.ihm_subscriber.start.data != self.zone:
-                self.ihm_publisher._publish(self.zone)
-                rclpy.spin_once(self.ihm_subscriber, timeout_sec=0.00000001)
+        while self.ihm_subscriber.start.data != self.zone:
+            self.ihm_publisher._publish(self.zone)
+            rclpy.spin_once(self.ihm_subscriber, timeout_sec=0.00000001)
             
-            self.get_logger().info(f"Zone de départ selectionnée : {self.ihm_subscriber.start.data}") 
-
-class ROS2GUI(Node):
-    def __init__(self):
-        # Initialisation du Nœud ROS2
-        super().__init__('ROS2GUI')
-
-        self.get_logger().info("Initialisation de l'interface utilisateur ROS2GUI")
-
-        # Initialisation de l'interface graphique Tkinter
-        self.fenetre = tk.Tk()
-        self.fenetre.title("IHM Robot")
-        # self.fenetre.geometry(f"{WIDTH}x{HEIGHT}")
-        self.fenetre.attributes("-fullscreen", True)
+        self.get_logger().info(f"Zone de départ selectionnée : {self.ihm_subscriber.start.data}") 
 
 
-        #self.image = Image.open(f"{os.getcwd()}/src/ihm/ihm/img/table.png")
-        #image = self.image.resize((WIDTH, HEIGHT), Image.LANCZOS)
-        #self.photo = ImageTk.PhotoImage(image)
+# ── Application principale ────────────────────────────────────────────────
+class IHMApp:
+    def __init__(self, root, ros_data=None):
+        self.root      = root
+        self.ros_data  = ros_data
+        self.couleur   = None   # "Bleu" | "Jaune"
+        self.type_match = None  # "Libre" | "Strategie"
+        self.strategie  = None  # "A" | "B" | "C" | "D"
+        self.zone_data  = None  # dernier zone_data envoyé
 
-        self.canvas = tk.Canvas(self.fenetre, width=WIDTH, height=HEIGHT)
-        self.canvas.pack()
-        #self.canvas.create_image(0, 0, anchor="nw", image=self.photo)
-        #self.canvas.image = self.photo
-        menu(self.canvas, self.fenetre)
-        #self.fenetre.mainloop()
+        self.root.title("CDR2026 – Interface Robot")
+        self.root.geometry("720x12000")
+        # self.root.resizable(False, False)
+        self.root.configure(bg=FOND)
 
-        
+        self._history = []
+        self._current = None
+
+        self._build_statusbar()
+
+        self.container = tk.Frame(self.root, bg=FOND)
+        self.container.pack(fill=tk.BOTH, expand=True)
+        self.container.grid_rowconfigure(0, weight=1)
+        self.container.grid_columnconfigure(0, weight=1)
+
+        self.screens = {}
+        for Cls in (MenuPrincipal, ChoixCouleur, ChoixZones, ChoixTypeMatch,
+                    ChoixStrategies, InitPosition, ExecutionMatch,
+                    OptionsLidar, DataDebug):
+            frame = Cls(self.container, self)
+            frame.grid(row=0, column=0, sticky="nsew")
+            self.screens[Cls.__name__] = frame
+
+        self.show("MenuPrincipal", push=False)
+
+        if self.ros_data:
+            self._ros_tick()
+
+    # ── Barre de statut ───────────────────────────────────────────────────
+    def _build_statusbar(self):
+        bar = tk.Frame(self.root, bg=NOIR, height=28)
+        bar.pack(fill=tk.X, side=tk.TOP)
+        bar.pack_propagate(False)
+
+        tk.Label(bar, text="CDR 2026", bg=NOIR, fg="white",
+                 font=("Arial", 10, "bold")).pack(side=tk.LEFT, padx=12)
+
+        self._team_var = tk.StringVar(value="Équipe: --")
+        tk.Label(bar, textvariable=self._team_var, bg=NOIR, fg="#FDD835",
+                 font=("Arial", 9, "bold")).pack(side=tk.LEFT, padx=8)
+
+        self._zone_var = tk.StringVar(value="Zones: --")
+        tk.Label(bar, textvariable=self._zone_var, bg=NOIR, fg="#80CBC4",
+                 font=("Arial", 9)).pack(side=tk.LEFT, padx=8)
+
+        self._status_vars = {}
+        for key in ("Tirette", "Timer", "Pos"):
+            var = tk.StringVar(value=f"{key}: --")
+            tk.Label(bar, textvariable=var, bg=NOIR, fg="#9E9E9E",
+                     font=F_STATUS).pack(side=tk.RIGHT, padx=8)
+            self._status_vars[key] = var
+
+    # ── Navigation ────────────────────────────────────────────────────────
+    def show(self, name, push=True):
+        if push and self._current:
+            self._history.append(self._current)
+        self._current = name
+        self.screens[name].tkraise()
+        self.screens[name].on_show()
+
+    def back(self):
+        if self._history:
+            self.show(self._history.pop(), push=False)
+
+    def set_couleur(self, couleur: str):
+        self.couleur = couleur
+        self._team_var.set(f"Équipe: {couleur}")
+
+    def set_zone_data(self, data: str):
+        self.zone_data = data
+        self._zone_var.set(f"Zones: {data}")
+
+    # ── Tick ROS2 (100 ms) ────────────────────────────────────────────────
+    def _ros_tick(self):
+        try:
+            for node in (self.ros_data.tirette_subscriber,
+                         self.ros_data.odometry_subscriber,
+                         self.ros_data.timer_subscriber):
+                rclpy.spin_once(node, timeout_sec=0)
+        except Exception:
+            pass
+
+        tirette = self.ros_data.tirette_subscriber.tirette
+        timer   = self.ros_data.timer_subscriber.time.data
+        odom    = self.ros_data.odometry_subscriber.odometry
+        self._status_vars["Tirette"].set(f"Tirette: {tirette}")
+        self._status_vars["Timer"].set(f"Timer: {timer}s")
+        self._status_vars["Pos"].set(f"X:{odom.x:.0f} Y:{odom.y:.0f}")
+
+        if self._current == "ExecutionMatch":
+            self.screens["ExecutionMatch"].refresh()
+        elif self._current == "InitPosition":
+            self.screens["InitPosition"].check_tirette()
+
+        self.root.after(100, self._ros_tick)
 
 
+# ── Écran de base ─────────────────────────────────────────────────────────
+class BaseEcran(tk.Frame):
+    def __init__(self, parent, app, titre, bg=FOND):
+        super().__init__(parent, bg=bg)
+        self.app  = app
+        self._bg  = bg
+
+        header = tk.Frame(self, bg=bg)
+        header.pack(fill=tk.X, padx=20, pady=(12, 4))
+        tk.Label(header, text=titre, font=F_TITRE, bg=bg,
+                 fg=NOIR, anchor="w").pack(side=tk.LEFT)
+
+        tk.Frame(self, height=2, bg="#B0BEC5").pack(fill=tk.X, padx=20)
+
+        self.body = tk.Frame(self, bg=bg)
+        self.body.pack(fill=tk.BOTH, expand=True, padx=20, pady=10)
+
+        self._footer = tk.Frame(self, bg=bg)
+        self._footer.pack(fill=tk.X, padx=20, pady=(0, 10))
+
+        self._retour_btn = tk.Button(
+            self._footer, text="← Retour", font=F_BTN_SM,
+            bg=GRIS, fg=BTN_FG, relief=tk.FLAT, cursor="hand2",
+            padx=12, pady=6, command=app.back)
+        self._retour_btn.pack(side=tk.LEFT)
+
+        self._extra_footer()
+
+    def _extra_footer(self):
+        pass
+
+    def on_show(self):
+        pass
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# 1 – Menu Principal
+# ═══════════════════════════════════════════════════════════════════════════
+class MenuPrincipal(BaseEcran):
+    def __init__(self, parent, app):
+        super().__init__(parent, app, "Menu Principal")
+
+        wrap = tk.Frame(self.body, bg=FOND)
+        wrap.pack(expand=True)
+
+        items = [
+            ("Match",                         VERT,         lambda: app.show("ChoixCouleur")),
+            ("Config Zones Kapla",            "#00838F",    lambda: app.show("ChoixZones")),
+            ("Option Lidar",                  VERT,         lambda: app.show("OptionsLidar")),
+            ("Initialiser position initiale", VERT,         lambda: app.show("InitPosition")),
+            ("Data",                          VERT,         lambda: app.show("DataDebug")),
+            ("Quitter",                       ROUGE,        app.root.destroy),
+        ]
+        for text, color, cmd in items:
+            tk.Button(wrap, text=text, bg=color, fg=BTN_FG,
+                      font=F_BTN, relief=tk.FLAT, cursor="hand2",
+                      width=34, height=2, command=cmd).pack(pady=5)
+
+    def on_show(self):
+        self._retour_btn.pack_forget()
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# 2 – Choix de la couleur d'équipe
+# ═══════════════════════════════════════════════════════════════════════════
+class ChoixCouleur(BaseEcran):
+    def __init__(self, parent, app):
+        super().__init__(parent, app, "Choix de l'équipe")
+
+        f = self.body
+        f.columnconfigure(0, weight=1)
+        f.columnconfigure(1, weight=1)
+        f.rowconfigure(0, weight=1)
+
+        tk.Button(f, text="Bleu", bg=BLEU, fg=BTN_FG, font=F_XL,
+                  relief=tk.FLAT, cursor="hand2",
+                  command=lambda: self._choisir("Bleu")
+                  ).grid(row=0, column=0, sticky="nsew", padx=10, pady=10)
+
+        tk.Button(f, text="Jaune", bg="#F9A825", fg=NOIR, font=F_XL,
+                  relief=tk.FLAT, cursor="hand2",
+                  command=lambda: self._choisir("Jaune")
+                  ).grid(row=0, column=1, sticky="nsew", padx=10, pady=10)
+
+    def _choisir(self, couleur: str):
+        self.app.set_couleur(couleur)
+        # Envoie la couleur du robot : 1 = Bleu, 2 = Jaune
+        color_id = 4 if self.app.couleur == "Bleu" else 3
+        self.app.ros_data.ihm_publisher._publish(str(color_id))
+        self.app.show("ChoixTypeMatch")
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# 3 – Configuration des zones kapla
+# ═══════════════════════════════════════════════════════════════════════════
+class ChoixZones(BaseEcran):
+    """Grille de 6 zones kapla cliquables – clic gauche = config suivante."""
+
+    _KAPLA_COLOR = {1: BLEU_KAPLA, 2: JAUNE_KAPLA}
+    _NUM_CONFIGS = len(ZONE_POSSIBLE)
+
+    def __init__(self, parent, app):
+        super().__init__(parent, app, "Configuration des zones kapla")
+        self._configs   = [0] * NUM_ZONES   # config id actuelle par zone (0-5)
+        self._canvases  = []
+        self._id_labels = []
+        self._cards     = []
+
+        f = self.body
+        for col in range(3):
+            f.columnconfigure(col, weight=1)
+        rows = (NUM_ZONES + 2) // 3
+        for row in range(rows):
+            f.rowconfigure(row, weight=1)
+        # Ligne de légende en bas
+        f.rowconfigure(rows, weight=0)
+
+        for idx in range(NUM_ZONES):
+            self._make_zone_card(f, idx)
+
+        # Légende
+        legend = tk.Frame(f, bg=FOND)
+        legend.grid(row=rows, column=0, columnspan=3, pady=(4, 0), sticky="ew")
+        tk.Label(legend, text="■", fg=BLEU_KAPLA, bg=FOND,
+                 font=("Arial", 14)).pack(side=tk.LEFT, padx=(10, 2))
+        tk.Label(legend, text="Bleu (couleur 1)", bg=FOND,
+                 font=F_BTN_SM).pack(side=tk.LEFT, padx=(0, 20))
+        tk.Label(legend, text="■", fg=JAUNE_KAPLA, bg=FOND,
+                 font=("Arial", 14)).pack(side=tk.LEFT, padx=(0, 2))
+        tk.Label(legend, text="Jaune (couleur 2)", bg=FOND,
+                 font=F_BTN_SM).pack(side=tk.LEFT)
+        tk.Label(legend, text="  ← clic sur une zone pour changer sa config",
+                 bg=FOND, fg=GRIS, font=("Arial", 9)).pack(side=tk.LEFT, padx=20)
+
+    def _make_zone_card(self, parent, idx: int):
+        row, col = divmod(idx, 3)
+
+        card = tk.Frame(parent, bg=CARD_BG, relief=tk.RAISED, bd=2,
+                        cursor="hand2")
+        card.grid(row=row, column=col, padx=8, pady=8, sticky="nsew")
+        card.columnconfigure(0, weight=1)
+
+        tk.Label(card, text=f"Zone {idx + 1}", bg=CARD_BG,
+                 font=("Arial", 12, "bold"), fg=NOIR).pack(pady=(8, 2))
+
+        # Canvas pour les 4 blocs kapla
+        cv = tk.Canvas(card, height=64, bg=CARD_BG, highlightthickness=0)
+        cv.pack(fill=tk.X, padx=10, pady=4)
+        self._canvases.append(cv)
+
+        id_lbl = tk.Label(card, text="Config 0", bg=CARD_BG,
+                          font=("Arial", 10, "bold"), fg="#37474F")
+        id_lbl.pack(pady=(0, 8))
+        self._id_labels.append(id_lbl)
+
+        self._cards.append(card)
+        self._draw_zone(idx)
+
+        # Toute la carte est cliquable
+        for widget in self._get_children_recursive(card) + [card]:
+            widget.bind("<Button-1>", lambda e, i=idx: self._cycle(i))
+
+    def _get_children_recursive(self, widget) -> list:
+        children = list(widget.winfo_children())
+        for child in list(children):
+            children.extend(self._get_children_recursive(child))
+        return children
+
+    def _draw_zone(self, idx: int):
+        cv   = self._canvases[idx]
+        cv.update_idletasks()
+        w    = cv.winfo_width() or 200
+        colors = ZONE_POSSIBLE[str(self._configs[idx])]
+
+        cv.delete("all")
+        block_w  = max(30, (w - 20 - 3 * 6) // 4)
+        block_h  = 52
+        x_start  = (w - (4 * block_w + 3 * 6)) // 2
+
+        for k, c in enumerate(colors):
+            x0 = x_start + k * (block_w + 6)
+            x1 = x0 + block_w
+            fill = self._KAPLA_COLOR[c]
+            cv.create_rectangle(x0, 6, x1, 6 + block_h,
+                                fill=fill, outline="white", width=2)
+            # Numéro de position
+            cv.create_text(x0 + block_w // 2, 6 + block_h // 2,
+                           text=str(k + 1),
+                           fill="white", font=("Arial", 12, "bold"))
+
+        self._id_labels[idx].configure(
+            text=f"Config {self._configs[idx]}  –  {ZONE_POSSIBLE[str(self._configs[idx])]}")
+
+    def _cycle(self, idx: int):
+        self._configs[idx] = (self._configs[idx] + 1) % self._NUM_CONFIGS
+        self._draw_zone(idx)
+
+    def on_show(self):
+        # Réinitialise les configs et redessine (après resize la canvas a la bonne taille)
+        self.app.root.update_idletasks()
+        for idx in range(NUM_ZONES):
+            self._draw_zone(idx)
+
+    def _extra_footer(self):
+        self._send_btn = tk.Button(
+            self._footer, text="✓ Confirmer & Envoyer", font=F_BTN,
+            bg="#00838F", fg=BTN_FG, relief=tk.FLAT, cursor="hand2",
+            padx=14, pady=6, command=self._confirmer)
+        self._send_btn.pack(side=tk.RIGHT)
+
+    def _confirmer(self):
+        data = ":".join(str(c) for c in self._configs)
+        if self.app.ros_data:
+            self.app.ros_data.zone_data_publisher._publish(data)
+        self.app.set_zone_data(data)
+        # Feedback visuel
+        self._send_btn.configure(bg=VERT, text="✓ Envoyé !")
+        self.app.root.after(1200, lambda: self._send_btn.configure(
+            bg="#00838F", text="✓ Confirmer & Envoyer"))
+        self.app.back()
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# 4 – Choix du type de match
+# ═══════════════════════════════════════════════════════════════════════════
+class ChoixTypeMatch(BaseEcran):
+    def __init__(self, parent, app):
+        super().__init__(parent, app, "Type de match")
+
+        f = self.body
+        f.columnconfigure(0, weight=1)
+        f.columnconfigure(1, weight=1)
+        f.rowconfigure(0, weight=1)
+
+        tk.Button(f, text="Match\nLibre", bg=VERT, fg=BTN_FG, font=F_XL,
+                  relief=tk.FLAT, cursor="hand2",
+                  command=lambda: self._choisir("Libre")
+                  ).grid(row=0, column=0, sticky="nsew", padx=10, pady=10)
+
+        tk.Button(f, text="Match\nStratégie", bg=VERT, fg=BTN_FG, font=F_XL,
+                  relief=tk.FLAT, cursor="hand2",
+                  command=lambda: self._choisir("Strategie")
+                  ).grid(row=0, column=1, sticky="nsew", padx=10, pady=10)
+
+    def _choisir(self, type_match: str):
+        self.app.type_match = type_match
+        if type_match == "Strategie":
+            self.app.show("ChoixStrategies")
+        else:
+            self.app.show("InitPosition")
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# 5 – Choix de la stratégie
+# ═══════════════════════════════════════════════════════════════════════════
+class ChoixStrategies(BaseEcran):
+    def __init__(self, parent, app):
+        super().__init__(parent, app, "Choix de la stratégie")
+
+        self._selected = None
+
+        f = self.body
+        f.columnconfigure(0, weight=1)
+        f.columnconfigure(1, weight=1)
+        f.rowconfigure(0, weight=1)
+        f.rowconfigure(1, weight=1)
+        f.rowconfigure(2, weight=1)
+
+        layout = [("A", 0, 0), ("C", 0, 1), ("B", 1, 0), ("D", 1, 1)]
+        self._btns = {}
+        for name, row, col in layout:
+            btn = tk.Button(f, text=f"Stratégie {name}",
+                            bg=VERT, fg=BTN_FG, font=F_BTN,
+                            relief=tk.FLAT, cursor="hand2",
+                            command=lambda n=name: self._select(n))
+            btn.grid(row=row, column=col, sticky="nsew", padx=8, pady=8)
+            self._btns[name] = btn
+
+        self._valider_btn = tk.Button(
+            f, text="Valider", bg=GRIS, fg=BTN_FG, font=F_BTN,
+            relief=tk.FLAT, state=tk.DISABLED, command=self._valider)
+        self._valider_btn.grid(row=2, column=0, columnspan=2,
+                               sticky="ew", padx=8, pady=8)
+
+    def _select(self, name: str):
+        self._selected = name
+        for n, btn in self._btns.items():
+            btn.configure(bg=VERT_F if n == name else VERT,
+                          relief=tk.SUNKEN if n == name else tk.FLAT)
+        self._valider_btn.configure(bg=VERT, state=tk.NORMAL)
+
+    def _valider(self):
+        self.app.strategie = self._selected
+        self.app.show("InitPosition")
+
+    def on_show(self):
+        self._selected = None
+        for btn in self._btns.values():
+            btn.configure(bg=VERT, relief=tk.FLAT)
+        self._valider_btn.configure(bg=GRIS, state=tk.DISABLED)
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# 6 – Initialisation de la position + attente tirette
+# ═══════════════════════════════════════════════════════════════════════════
+class InitPosition(BaseEcran):
+    _SAISIE  = "saisie"
+    _ATTENTE = "attente"
+
+    def __init__(self, parent, app):
+        super().__init__(parent, app, "Position initiale")
+        self._etat = self._SAISIE
+
+        f = self.body
+        f.columnconfigure(0, weight=1, minsize=210)
+        f.columnconfigure(1, weight=2)
+        f.rowconfigure(0, weight=1)
+
+        # ── Panneau gauche ───────────────────────────────────────────────
+        left = tk.Frame(f, bg=FOND, relief=tk.RIDGE, bd=1)
+        left.grid(row=0, column=0, sticky="nsew", padx=(0, 12), pady=4)
+
+        tk.Label(left, text="Paramètres de départ",
+                 font=("Arial", 11, "bold"), bg=FOND).pack(pady=(10, 4))
+        tk.Frame(left, height=1, bg="#B0BEC5").pack(fill=tk.X, padx=8)
+
+        self._vars = {}
+        for label, key in (("X initial (mm)", "x"),
+                            ("Y initial (mm)", "y"),
+                            ("Angle initial (°)", "angle")):
+            row_f = tk.Frame(left, bg=FOND)
+            row_f.pack(fill=tk.X, padx=12, pady=6)
+            tk.Label(row_f, text=label, font=F_BTN_SM,
+                     bg=FOND, anchor="w").pack(fill=tk.X)
+            var = tk.StringVar(value="0")
+            tk.Entry(row_f, textvariable=var, font=F_BTN_SM,
+                     width=10, justify="center",
+                     relief=tk.FLAT, bd=1).pack(fill=tk.X, ipady=4)
+            self._vars[key] = var
+
+        tk.Frame(left, height=1, bg="#B0BEC5").pack(fill=tk.X, padx=8, pady=6)
+
+        self._info_var = tk.StringVar(value="")
+        tk.Label(left, textvariable=self._info_var, font=F_BTN_SM,
+                 bg=FOND, fg="#546E7A", wraplength=190,
+                 justify="left").pack(padx=12, pady=4, anchor="w")
+
+        # ── Panneau droit ────────────────────────────────────────────────
+        self._right_frame = tk.Frame(f, bg=FOND)
+        self._right_frame.grid(row=0, column=1, sticky="nsew", pady=4)
+        self._right_frame.rowconfigure(0, weight=1)
+        self._right_frame.columnconfigure(0, weight=1)
+
+        self._msg_label = tk.Label(
+            self._right_frame,
+            text="Tirez la corde\nde départ",
+            font=("Arial", 20, "bold"),
+            bg=FOND, fg=NOIR, justify="center")
+        self._msg_label.grid(row=0, column=0)
+
+    def _extra_footer(self):
+        self._lancer_btn = tk.Button(
+            self._footer, text="Lancer", font=F_BTN,
+            bg=VERT, fg=BTN_FG, relief=tk.FLAT, cursor="hand2",
+            padx=20, pady=6, command=self._lancer)
+        self._lancer_btn.pack(side=tk.RIGHT)
+
+        # Bouton temporaire de simulation – masqué jusqu'au clic sur Lancer
+        self._sim_btn = tk.Button(
+            self._footer, text="⚡ Sim. Tirette", font=F_BTN_SM,
+            bg="#6A1B9A", fg=BTN_FG, relief=tk.FLAT, cursor="hand2",
+            padx=10, pady=6, command=self._sim_tirette)
+        # pack appelé dans _lancer
+
+    def on_show(self):
+        self._etat = self._SAISIE
+        self._set_bg(FOND, NOIR)
+        self._msg_label.configure(text="Tirez la corde\nde départ")
+        self._lancer_btn.configure(state=tk.NORMAL, bg=VERT)
+        self._sim_btn.pack_forget()
+
+        c = self.app.couleur    or "--"
+        t = self.app.type_match or "--"
+        z = self.app.zone_data  or "non configuré"
+        s = (f"\nStratégie : {self.app.strategie}"
+             if self.app.strategie and t == "Strategie" else "")
+        self._info_var.set(f"Équipe : {c}\nMatch : {t}{s}\nZones : {z}")
+
+        if self.app.ros_data:
+            self.app.ros_data.match_started = False
+            self.app.ros_data.timer_subscriber.time.data = 0
+
+    def _set_bg(self, bg: str, fg: str):
+        self._right_frame.configure(bg=bg)
+        self._msg_label.configure(bg=bg, fg=fg)
+
+    def _lancer(self):
+        self._etat = self._ATTENTE
+        self._set_bg(ORANGE, "white")
+        self._msg_label.configure(text="En attente de la\ntirette de départ…")
+        self._lancer_btn.configure(state=tk.DISABLED, bg=GRIS)
+        self._sim_btn.pack(side=tk.RIGHT, padx=(0, 8))
+        if self.app.ros_data:
+            self.app.ros_data.tirette_publisher._publish(0)
+
+    def _sim_tirette(self):
+        if self.app.ros_data:
+            self.app.ros_data.tirette_publisher._publish(1)
+
+    def check_tirette(self):
+        if self._etat != self._ATTENTE:
+            return
+        if self.app.ros_data:
+            if self.app.ros_data.tirette_subscriber.tirette == 1:
+                self.app.show("ExecutionMatch")
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# 7 – Exécution du match
+# ═══════════════════════════════════════════════════════════════════════════
+class ExecutionMatch(BaseEcran):
+    def __init__(self, parent, app):
+        super().__init__(parent, app, "Match en cours")
+
+        f = self.body
+        f.columnconfigure(0, weight=1)
+        f.columnconfigure(1, weight=2)
+        f.rowconfigure(0, weight=1)
+        f.rowconfigure(1, weight=2)
+        f.rowconfigure(2, weight=1)
+
+        self._urgence_btn = tk.Button(
+            f, text="● ARRÊT\nD'URGENCE",
+            bg=ROUGE, fg=BTN_FG, font=("Arial", 12, "bold"),
+            relief=tk.RAISED, cursor="hand2", bd=3,
+            command=self._arret_urgence)
+        self._urgence_btn.grid(row=0, column=0, sticky="nsew", padx=8, pady=6)
+
+        tk.Button(f, text="Afficher déplacement\ndu robot",
+                  bg="#5C6BC0", fg=BTN_FG, font=F_BTN,
+                  relief=tk.FLAT, cursor="hand2",
+                  command=self._afficher_deplacement
+                  ).grid(row=0, column=1, sticky="nsew", padx=8, pady=6)
+
+        self._pause_btn = tk.Button(
+            f, text="Autorisation\nla pause",
+            bg=VERT, fg=BTN_FG, font=("Arial", 18, "bold"),
+            relief=tk.FLAT, cursor="hand2",
+            command=self._toggle_pause)
+        self._pause_btn.grid(row=1, column=0, columnspan=2,
+                             sticky="nsew", padx=8, pady=6)
+
+        self._timer_lbl = tk.Label(
+            f, text="Timer : --", bg=FOND, fg=NOIR,
+            font=("Arial", 14, "bold"), relief=tk.SUNKEN, bd=1)
+        self._timer_lbl.grid(row=2, column=0, sticky="nsew", padx=8, pady=6)
+
+        self._odom_lbl = tk.Label(
+            f, text="X: --   Y: --   θ: --",
+            bg=FOND, fg=NOIR, font=F_BTN_SM,
+            relief=tk.SUNKEN, bd=1)
+        self._odom_lbl.grid(row=2, column=1, sticky="nsew", padx=8, pady=6)
+
+        self._pause_actif = False
+
+    def _extra_footer(self):
+        tk.Button(self._footer, text="Quitter", font=F_BTN_SM,
+                  bg=ROUGE, fg=BTN_FG, relief=tk.FLAT, cursor="hand2",
+                  padx=14, pady=6, command=self.app.root.destroy
+                  ).pack(side=tk.RIGHT)
+
+    def on_show(self):
+        self._pause_actif = False
+        self._pause_btn.configure(bg=VERT, text="Autorisation\nla pause")
+        self._retour_btn.pack_forget()
+        if self.app.ros_data:
+            self.app.ros_data.match_started = True
+
+    def _arret_urgence(self):
+        if self.app.ros_data:
+            self.app.ros_data.ihm_publisher._publish("STOP")
+
+    def _toggle_pause(self):
+        self._pause_actif = not self._pause_actif
+        if self._pause_actif:
+            self._pause_btn.configure(bg=ROUGE, text="Reprendre\nle match")
+        else:
+            self._pause_btn.configure(bg=VERT, text="Autorisation\nla pause")
+
+    def _afficher_deplacement(self):
+        if hasattr(self, '_table_win') and self._table_win.winfo_exists():
+            self._table_win.lift()
+            return
+        self._table_win = TableTerrain(self.app.root, self.app.ros_data, self.app)
+
+    def refresh(self):
+        if not self.app.ros_data:
+            return
+        t    = self.app.ros_data.timer_subscriber.time.data
+        odom = self.app.ros_data.odometry_subscriber.odometry
+        self._timer_lbl.configure(text=f"Timer : {t} s")
+        self._odom_lbl.configure(
+            text=f"X: {odom.x:.0f}  Y: {odom.y:.0f}  θ: {odom.z:.1f}°")
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# 8 – Options Lidar
+# ═══════════════════════════════════════════════════════════════════════════
+class OptionsLidar(BaseEcran):
+    def __init__(self, parent, app):
+        super().__init__(parent, app, "Options Lidar")
+
+        f = self.body
+        tk.Label(f, text="Distance de détection (mm)",
+                 font=F_LABEL, bg=FOND, anchor="w"
+                 ).pack(fill=tk.X, pady=(12, 2))
+        self._dist_scale = tk.Scale(
+            f, from_=0, to=3000, orient=tk.HORIZONTAL,
+            length=520, bg=FOND, font=F_BTN_SM,
+            troughcolor="#CFD8DC", highlightthickness=0)
+        self._dist_scale.pack(fill=tk.X, padx=10)
+
+        tk.Frame(f, height=1, bg="#B0BEC5").pack(fill=tk.X, padx=10, pady=14)
+
+        tk.Label(f, text="Angle de couverture (°)",
+                 font=F_LABEL, bg=FOND, anchor="w"
+                 ).pack(fill=tk.X, pady=(0, 2))
+        self._angle_scale = tk.Scale(
+            f, from_=0, to=360, orient=tk.HORIZONTAL,
+            length=520, bg=FOND, font=F_BTN_SM,
+            troughcolor="#CFD8DC", highlightthickness=0)
+        self._angle_scale.pack(fill=tk.X, padx=10)
+
+    def _extra_footer(self):
+        tk.Button(self._footer, text="Enregistrer", font=F_BTN_SM,
+                  bg=VERT, fg=BTN_FG, relief=tk.FLAT, cursor="hand2",
+                  padx=14, pady=6, command=self._enregistrer
+                  ).pack(side=tk.RIGHT)
+
+    def _enregistrer(self):
+        # TODO : publier paramètres lidar via topic dédié
+        self.app.back()
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# 9 – Data / Debug
+# ═══════════════════════════════════════════════════════════════════════════
+class DataDebug(BaseEcran):
+    def __init__(self, parent, app):
+        super().__init__(parent, app, "Data / Debug")
+
+        f = self.body
+        f.columnconfigure(0, weight=1)
+        f.columnconfigure(1, weight=1)
+        f.rowconfigure(0, weight=1)
+        f.rowconfigure(1, weight=1)
+
+        entries = [
+            ("Dynamixel / data", "#1565C0", 0, 0, self._dynamixel),
+            ("Moteur 1 data",    "#1565C0", 0, 1, self._moteur),
+            ("Esc",              GRIS,      1, 0, app.back),
+            ("Jsp",              GRIS,      1, 1, self._jsp),
+        ]
+        for text, color, row, col, cmd in entries:
+            tk.Button(f, text=text, bg=color, fg=BTN_FG,
+                      font=F_BTN, relief=tk.FLAT, cursor="hand2",
+                      command=cmd
+                      ).grid(row=row, column=col, sticky="nsew", padx=8, pady=8)
+
+    def _extra_footer(self):
+        tk.Button(self._footer, text="Quitter", font=F_BTN_SM,
+                  bg=ROUGE, fg=BTN_FG, relief=tk.FLAT, cursor="hand2",
+                  padx=14, pady=6, command=self.app.root.destroy
+                  ).pack(side=tk.RIGHT)
+
+    def _dynamixel(self): pass
+    def _moteur(self):    pass
+    def _jsp(self):       pass
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Fenêtre carte du terrain (déplacement robot)
+# ═══════════════════════════════════════════════════════════════════════════
+class TableTerrain(tk.Toplevel):
+    _FIELD_X = 2000
+    _FIELD_Y = 3000
+    _SCALE   = 0.18
+    _PAD     = 16
+
+    def __init__(self, parent, ros_data, app):
+        super().__init__(parent)
+        self.ros_data = ros_data
+        self.app      = app
+        self.title("Table de jeu")
+        cw = int(self._FIELD_Y * self._SCALE)
+        ch = int(self._FIELD_X * self._SCALE)
+        self.geometry(f"{cw + 2*self._PAD}x{ch + 2*self._PAD + 28}")
+        self.resizable(False, False)
+        self.configure(bg=NOIR)
+
+        self._canvas = tk.Canvas(
+            self, width=cw, height=ch, bg="#F5F5F5",
+            highlightthickness=2, highlightbackground="#546E7A")
+        self._canvas.pack(padx=self._PAD, pady=(self._PAD, 4))
+
+        self._pos_lbl = tk.Label(self, text="", bg=NOIR,
+                                 fg="#80CBC4", font=("Arial", 9))
+        self._pos_lbl.pack()
+
+        self._draw_static()
+        self._update()
+
+    def _to_canvas(self, x_mm: float, y_mm: float):
+        return y_mm * self._SCALE, (self._FIELD_X - x_mm) * self._SCALE
+
+    def _draw_static(self):
+        s  = self._SCALE
+        FX = self._FIELD_X
+        FY = self._FIELD_Y
+        cw = FY * s
+        ch = FX * s
+
+        for y_g in range(0, FY + 1, 500):
+            cx = y_g * s
+            self._canvas.create_line(cx, 0, cx, ch, fill="#DDDDDD", width=1)
+            self._canvas.create_text(cx + 2, ch - 2, text=str(y_g),
+                fill="#AAAAAA", font=("Arial", 6), anchor="se")
+        for x_g in range(0, FX + 1, 500):
+            cy = (FX - x_g) * s
+            self._canvas.create_line(0, cy, cw, cy, fill="#DDDDDD", width=1)
+            if x_g > 0:
+                self._canvas.create_text(2, cy - 2, text=str(x_g),
+                    fill="#AAAAAA", font=("Arial", 6), anchor="sw")
+
+        try:
+            from predict_path.zones_config import FORBIDDEN_ZONES, RESTRICTED_ZONES
+            for _, x1, y1, x2, y2 in RESTRICTED_ZONES:
+                self._canvas.create_rectangle(
+                    y1*s, (FX-x2)*s, y2*s, (FX-x1)*s,
+                    fill="#FFE082", outline="#E65100", width=1)
+            for _, x1, y1, x2, y2 in FORBIDDEN_ZONES:
+                self._canvas.create_rectangle(
+                    y1*s, (FX-x2)*s, y2*s, (FX-x1)*s,
+                    fill="#EF9A9A", outline="#C62828", width=1)
+        except ImportError:
+            pass
+
+        self._canvas.create_rectangle(0, 0, cw, ch, outline="#546E7A", width=2)
+
+    def _update(self):
+        if not self.winfo_exists():
+            return
+        self._canvas.delete("robot")
+        odom        = self.ros_data.odometry_subscriber.odometry
+        x, y, theta = odom.x, odom.y, odom.z
+        cx, cy      = self._to_canvas(x, y)
+        r           = 8
+        color       = "#F9A825" if self.app.couleur == "Jaune" else "#1565C0"
+
+        self._canvas.create_oval(cx - r, cy - r, cx + r, cy + r,
+            fill=color, outline="white", width=2, tags="robot")
+        adx =  math.sin(theta) * 22
+        ady = -math.cos(theta) * 22
+        self._canvas.create_line(cx, cy, cx + adx, cy + ady,
+            fill="white", width=2, arrow=tk.LAST, tags="robot")
+
+        self._pos_lbl.configure(
+            text=f"X: {x:.0f} mm   Y: {y:.0f} mm   θ: {math.degrees(theta):.1f}°")
+        self.after(200, self._update)
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Simulateur ROS2 (mode standalone uniquement)
+# ═══════════════════════════════════════════════════════════════════════════
+class Simulateur(tk.Toplevel):
+    def __init__(self, parent, ros_data):
+        super().__init__(parent)
+        self.ros_data = ros_data
+        self.title("Simulateur ROS2")
+        self.geometry("300x320")
+        self.resizable(False, False)
+        self.configure(bg="#263238")
+        self.protocol("WM_DELETE_WINDOW", parent.destroy)
+
+        parent.update_idletasks()
+        x = parent.winfo_x() + parent.winfo_width() + 10
+        self.geometry(f"+{x}+{parent.winfo_y()}")
+
+        self._build()
+        self._auto_timer()
+
+    def _lbl(self, text: str):
+        return tk.Label(self, text=text, bg="#263238", fg="#B0BEC5",
+                        font=("Arial", 9))
+
+    def _build(self):
+        tk.Label(self, text="Simulateur ROS2", bg="#263238", fg="white",
+                 font=("Arial", 11, "bold")).pack(pady=(10, 6))
+        tk.Frame(self, height=1, bg="#546E7A").pack(fill=tk.X, padx=12)
+
+        # Tirette
+        f1 = tk.Frame(self, bg="#263238")
+        f1.pack(fill=tk.X, padx=16, pady=(10, 4))
+        self._lbl("Tirette").pack(in_=f1, side=tk.LEFT)
+        self._tir_var = tk.StringVar(value="État : -1")
+        tk.Label(f1, textvariable=self._tir_var, bg="#263238",
+                 fg="#80CBC4", font=("Arial", 9, "bold")).pack(side=tk.RIGHT)
+
+        f1b = tk.Frame(self, bg="#263238")
+        f1b.pack(fill=tk.X, padx=16, pady=(0, 8))
+        tk.Button(f1b, text="Tirer (→ 1)", bg="#00695C", fg="white",
+                  font=("Arial", 9), relief=tk.FLAT, cursor="hand2",
+                  command=self._tirer).pack(side=tk.LEFT, padx=(0, 6))
+        tk.Button(f1b, text="Remettre (→ -1)", bg="#546E7A", fg="white",
+                  font=("Arial", 9), relief=tk.FLAT, cursor="hand2",
+                  command=self._reset_tirette).pack(side=tk.LEFT)
+
+        # Odométrie
+        tk.Frame(self, height=1, bg="#546E7A").pack(fill=tk.X, padx=12)
+        tk.Label(self, text="Odométrie (mm)", bg="#263238", fg="#B0BEC5",
+                 font=("Arial", 9, "bold")).pack(pady=(8, 2))
+
+        for axis, attr in (("X", "x"), ("Y", "y")):
+            row = tk.Frame(self, bg="#263238")
+            row.pack(fill=tk.X, padx=16, pady=2)
+            tk.Label(row, text=f"{axis} :", width=4, bg="#263238",
+                     fg="#B0BEC5", font=("Arial", 9), anchor="w").pack(side=tk.LEFT)
+            tk.Scale(row, from_=-1500, to=1500, orient=tk.HORIZONTAL,
+                     length=200, bg="#263238", fg="#80CBC4",
+                     highlightthickness=0, troughcolor="#37474F",
+                     font=("Arial", 8),
+                     command=lambda v, a=attr: setattr(
+                         self.ros_data.odometry_subscriber.odometry, a, float(v))
+                     ).pack(side=tk.LEFT)
+
+        # Timer
+        tk.Frame(self, height=1, bg="#546E7A").pack(fill=tk.X, padx=12, pady=(8, 0))
+        f3 = tk.Frame(self, bg="#263238")
+        f3.pack(fill=tk.X, padx=16, pady=6)
+        self._lbl("Timer (s) :").pack(in_=f3, side=tk.LEFT)
+        self._timer_var = tk.StringVar(value="0 s")
+        tk.Label(f3, textvariable=self._timer_var, bg="#263238",
+                 fg="#80CBC4", font=("Arial", 9, "bold")).pack(side=tk.RIGHT)
+
+        self._auto_var = tk.BooleanVar(value=True)
+        tk.Checkbutton(self, text="Incrémenter auto (1 s)",
+                       variable=self._auto_var, bg="#263238", fg="#B0BEC5",
+                       selectcolor="#37474F", activebackground="#263238",
+                       font=("Arial", 9)).pack(anchor="w", padx=16)
+
+    def _tirer(self):
+        self.ros_data.tirette_publisher._publish(1)
+        self._tir_var.set("État : 1  ✓")
+
+    def _reset_tirette(self):
+        self.ros_data.tirette_publisher._publish(-1)
+        self._tir_var.set("État : -1")
+
+    def _auto_timer(self):
+        if self._auto_var.get() and self.ros_data.match_started:
+            t = self.ros_data.timer_subscriber.time.data + 1
+            self.ros_data.timer_subscriber.time.data = t
+            self._timer_var.set(f"{t} s")
+        self.after(1000, self._auto_timer)
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Point d'entrée
+# ═══════════════════════════════════════════════════════════════════════════
 def main(args=None):
-
-    # Initialiser ROS2
-    rclpy.init(args=args)
-
-    # Créer l'interface utilisateur ROS2GUI avec les images de fond et à superposer
-    if os.environ.get('DISPLAY'):
-        ros2_gui = ROS2GUI()
-        ros2_data = ROS2Data()
-        ros2_data.get_logger().warning("Affichage graphique disponible, interface Tkinter activée.")
-    else:
-        ros2_data = ROS2Data()
-        ros2_data.get_logger().warning("Pas d'affichage graphique, interface Tkinter désactivée.")
-
-    bool_tirette = False
-    rclpy.spin_once(ros2_data.ihm_subscriber, timeout_sec=0.00000001)
-
-    while ros2_data.tirette_subscriber.tirette in program_tirette:
-        rclpy.spin_once(ros2_data.ihm_subscriber, timeout_sec=0.00000001)
-        rclpy.spin_once(ros2_data.tirette_subscriber, timeout_sec=0.00000001)
+    if _HAS_ROS:
+        rclpy.init(args=args)
         if os.environ.get('DISPLAY'):
-            ros2_gui.fenetre.update_idletasks()
-            ros2_gui.fenetre.update()
+            ros_data = ROS2Data()
+            root = tk.Tk()
+            IHMApp(root, ros_data)
+            root.mainloop()
+            ros_data.destroy_node()
+        else:
+            ros_data = ROS2Data()
+            ros_data.get_logger().warning(
+                "Pas d'affichage graphique – IHM désactivée.")
+            while rclpy.ok():
+                rclpy.spin_once(ros_data.tirette_subscriber, timeout_sec=0.01)
+        rclpy.shutdown()
+    else:
+        # Mode standalone (développement sans ROS2)
+        from types import SimpleNamespace
+        ros_data = SimpleNamespace(
+            tirette_publisher    = SimpleNamespace(_publish=lambda d: None),
+            odometry_subscriber = SimpleNamespace(
+                odometry=SimpleNamespace(x=0.0, y=0.0, z=0.0)),
+            timer_subscriber    = SimpleNamespace(time=SimpleNamespace(data=0)),
+            ihm_publisher       = SimpleNamespace(
+                _publish=lambda d: print(f"[ihm_data]   → {d}")),
+            zone_data_publisher = SimpleNamespace(
+                _publish=lambda d: print(f"[zone_data]  → {d}")),
+            detected_robot_subscriber=SimpleNamespace(),
+            match_started=False,
+        )
+        root = tk.Tk()
+        IHMApp(root, ros_data)
+        Simulateur(root, ros_data)
+        root.mainloop()
 
-    ros2_data.get_logger().info("Arrêt de l'interface utilisateur")
-    ros2_data.destroy_node()
-    if os.environ.get('DISPLAY'):
-        ros2_gui.fenetre.destroy()
-        ros2_gui.destroy_node()
-    rclpy.shutdown()
 
 if __name__ == "__main__":
     main()

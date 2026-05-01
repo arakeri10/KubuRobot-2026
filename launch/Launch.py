@@ -106,6 +106,7 @@ def generate_launch_description():
             package='predict_path',
             executable='predict_path',
             name='predict_path',
-            output='screen'
+            output='screen',
+            arguments=['--ros-args', '--log-level', 'predict_path:=debug'],
         ),
     ])

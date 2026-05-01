@@ -4,9 +4,9 @@ from cmd_txt.Command import Command, ComType, Type, SubType, Doned
 import os
 from time import sleep
 
-from pubsub.ihm_pubsub import IHMSubscriber, IHMFeedbackPublisher
-from pubsub.tirette_pubsub import TiretteSubscriber
-from pubsub.timer_pubsub import TimerSubscriber
+from pubsub.ihm_pubsub import IHMSubscriber
+from pubsub.tirette_pubsub import TiretteSubscriber, TirettePublisher
+from pubsub.timer_pubsub import TimerSubscriber, TimerPublisher
 
 from pubsub.motor_pubsub import FeedbackMotorSubscriber, InstructionMotorPublisher
 from pubsub.action_pubsub import FeedbackActionSubscriber, InstructionActionPublisher
@@ -16,6 +16,7 @@ from pubsub.general_instruction_pubsub import GeneralFeedbackSubscriber, General
 from pubsub.zone_data_pubsub import ZoneDataSubscriber
 from pubsub.path_pubsub import PathRequestPublisher, PathResponseSubscriber
 from pubsub.odometry_pubsub import OdometrySubscriber
+from pubsub.detected_robot_pubsub import DetectedRobotSubscriber
 
 program_tirette = [-1, 0, 1]  
 # -1: zone non sélectionnée
@@ -68,7 +69,6 @@ class cmd_txt(Node):
         self.dynamixel_feedback_subscriber = FeedbackDynamixelSubscriber()
         self.sensor_feedback_subscriber = FeedbackSensorSubscriber()
         self.general_feedback_subscriber = GeneralFeedbackSubscriber()
-        self.ihm_feedback_publisher = IHMFeedbackPublisher()
 
         # Every Instruction Publishers
         self.motor_instruction_publisher = InstructionMotorPublisher()
@@ -81,8 +81,10 @@ class cmd_txt(Node):
         self.path_request_publisher = PathRequestPublisher()
         self.path_response_subscriber = PathResponseSubscriber()
         self.odometry_subscriber = OdometrySubscriber()
+        self.detected_robot_subscriber = DetectedRobotSubscriber()
         self.path_request_pending = False
         self.last_path_response = None
+        self._lidar_reroute_done = False
 
         self.current_command = None
 
@@ -116,7 +118,7 @@ class cmd_txt(Node):
                 command = line.strip()
 
                 if not command:
-                    print("Ligne videe ou commentée ignorée")
+                    self.get_logger().warning("Ligne videe ou commentée ignorée")
                     continue
                 try:
                     if command.startswith("PP"):
@@ -129,7 +131,7 @@ class cmd_txt(Node):
                     command = Command(command)
                     self.command_list.append(command)
                 except ValueError as e:
-                    print(f"Erreur lors du décodage de la commande '{command}': {e}")
+                    self.get_logger().warning(f"Erreur lors du décodage de la commande '{command}': {e}")
 
         temp_lst = [data for data in self.command_list]
         for i, data in enumerate(self.command_list):
@@ -180,6 +182,28 @@ class cmd_txt(Node):
                 self.path_request_pending = False
                 self.get_logger().info(f"Réponse predict_path reçue: {len(current)} waypoints")
 
+    def handle_lidar_obstacle(self):
+        if self.current_command is None:
+            return
+        if self.current_command.com_type != ComType.MOTOR:
+            return
+        if self.current_command.subtype != SubType.COORDINATE_MOVE:
+            return
+        if self._lidar_reroute_done:
+            return
+        if not self.detected_robot_subscriber.polygon.points:
+            return
+
+        gx = self.current_command.value[0]
+        gy = self.current_command.value[1]
+        self.get_logger().info(
+            f"Obstacle lidar détecté pendant déplacement → recalcul A* vers ({gx}, {gy})"
+        )
+        self.command_list[0] = Command(f"W;X{gx};Y{gy}")
+        self.current_command = self.command_list[0]
+        self.last_sended_command = None
+        self._lidar_reroute_done = True
+
     def handle_commands(self):
         self.handle_motor_commands()
         self.handle_action_commands()
@@ -187,6 +211,7 @@ class cmd_txt(Node):
         self.handle_sensor_commands()
         self.handle_general_commands()
         self.handle_path_response()
+        self.handle_lidar_obstacle()
 
     def is_current_command_none(self):
         return self.current_command is None
@@ -300,6 +325,7 @@ class cmd_txt(Node):
 
             completed_command = self.current_command
             self.command_list.pop(0)
+            self._lidar_reroute_done = False
 
             if completed_command.type == Type.START:
                 self.odometry_subscriber.odometry.x = float(completed_command.value[0])
@@ -328,7 +354,7 @@ class cmd_txt(Node):
         # TODO programme de retour en zone
         pass
 
-    def handle_man_zone_data(self):
+    def handle_zone_data(self):
         if self.zone_data_subscriber.feedback != self.zone_data_received:
             self.zone_data_received = self.zone_data_subscriber.feedback
             zone = self.zone_data_received.split(":")
@@ -355,6 +381,7 @@ def match_spin(cmd_node: cmd_txt):
     rclpy.spin_once(cmd_node.general_feedback_subscriber, timeout_sec=0.00000001)
     rclpy.spin_once(cmd_node.path_response_subscriber, timeout_sec=0.00000001)
     rclpy.spin_once(cmd_node.odometry_subscriber, timeout_sec=0.00000001)
+    rclpy.spin_once(cmd_node.detected_robot_subscriber, timeout_sec=0.00000001)
     
 def is_time_back_to_zone(cmd_node: cmd_txt):
     return cmd_node.timer_subscriber.time == cmd_node.back_to_zone
@@ -369,7 +396,6 @@ def start_match(cmd_node: cmd_txt):
             if is_time_back_to_zone(cmd_node):
                 cmd_node.back_to_zone()
             match_spin(cmd_node)
-        
 
 def main(args=None):
     rclpy.init(args=args)
@@ -380,7 +406,7 @@ def main(args=None):
         while cmd_node.tirette_subscriber.tirette == -1:
             idle_spin(cmd_node)
 
-            cmd_node.handle_man_zone_data()
+            cmd_node.handle_zone_data()
 
             cmd_node.command_loaded = False
         cmd_node.get_logger().info(f"Zone de départ selectionnée : {cmd_node.ihm_subscriber.start.data}")
@@ -391,7 +417,6 @@ def main(args=None):
 
         while cmd_node.tirette_subscriber.tirette == 0 and cmd_node.command_loaded:
             idle_spin(cmd_node)
-        
 
         cmd_node.get_logger().info("Début du Match")
         start_match(cmd_node)

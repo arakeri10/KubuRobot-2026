@@ -4,19 +4,8 @@ from cmd_txt.Command import Command, ComType, Type, SubType, Doned
 import os
 from time import sleep
 
-from pubsub.ihm_pubsub import IHMSubscriber
-from pubsub.tirette_pubsub import TiretteSubscriber, TirettePublisher
-from pubsub.timer_pubsub import TimerSubscriber, TimerPublisher
-
-from pubsub.motor_pubsub import FeedbackMotorSubscriber, InstructionMotorPublisher
-from pubsub.action_pubsub import FeedbackActionSubscriber, InstructionActionPublisher
-from pubsub.dynamixel_pubsub import FeedbackDynamixelSubscriber, InstructionDynamixelPublisher
-from pubsub.sensor_pubsub import FeedbackSensorSubscriber, InstructionSensorPublisher
-from pubsub.general_instruction_pubsub import GeneralFeedbackSubscriber, GeneralInstructionsPublisher
-from pubsub.zone_data_pubsub import ZoneDataSubscriber
-from pubsub.path_pubsub import PathRequestPublisher, PathResponseSubscriber
-from pubsub.odometry_pubsub import OdometrySubscriber
-from pubsub.detected_robot_pubsub import DetectedRobotSubscriber
+from std_msgs.msg import String, Int8
+from geometry_msgs.msg import Point, Polygon
 
 program_tirette = [-1, 0, 1]  
 # -1: zone non sélectionnée
@@ -54,39 +43,36 @@ class cmd_txt(Node):
         self.command_list: list(Command) = []
         self.command_loaded = False
 
-        self.zone_color: list[list[int]] = [[3, 3, 3, 3] for _ in range(10)]
-        self.color = 2
-
         # General Subscribers
-        self.ihm_subscriber = IHMSubscriber()
-        self.tirette_subscriber = TiretteSubscriber()
-        self.timer_subscriber = TimerSubscriber()
-        self.zone_data_subscriber = ZoneDataSubscriber()
+        self.ihm_subscriber = self.create_subscription(String, 'ihm_data', self.handle_ihm_data, 10)
+        self.color_subscriber = self.create_subscription(Int8, 'color_data', self.handle_color, 10)
+        self.tirette_subscriber = self.create_subscription(Int8, 'tirette', self.handle_tirette, 10)
+        self.timer_subscriber = self.create_subscription(Int8, 'timer', self.handle_timer, 10)
+        self.zone_data_subscriber = self.create_subscription(String, 'zone_data', self.handle_zone_data, 10)
 
         # Every Feedback Subscribers
-        self.motor_feedback_subscriber = FeedbackMotorSubscriber()
-        self.action_feedback_subscriber = FeedbackActionSubscriber()
-        self.dynamixel_feedback_subscriber = FeedbackDynamixelSubscriber()
-        self.sensor_feedback_subscriber = FeedbackSensorSubscriber()
-        self.general_feedback_subscriber = GeneralFeedbackSubscriber()
+        self.motor_feedback_subscriber = self.create_subscription(String, 'motor_feedback', self.handle_motor_commands, 10)
+        self.action_feedback_subscriber = self.create_subscription(String, 'action_feedback', self.handle_action_commands, 10)
+        self.dynamixel_feedback_subscriber = self.create_subscription(String, 'dynamixel_feedback', self.handle_dynamixel_commands, 10)
+        self.sensor_feedback_subscriber = self.create_subscription(String, 'sensor_feedback', self.handle_sensor_commands, 10)
+        self.general_feedback_subscriber = self.create_subscription(String, 'general_feedback', self.handle_general_commands, 10)
 
         # Every Instruction Publishers
-        self.motor_instruction_publisher = InstructionMotorPublisher()
-        self.action_instruction_publisher = InstructionActionPublisher()
-        self.dynamixel_instruction_publisher = InstructionDynamixelPublisher()
-        self.sensor_instruction_publisher = InstructionSensorPublisher()
-        self.general_instruction_publisher = GeneralInstructionsPublisher()
+        self.motor_instruction_publisher = self.create_publisher(String, 'instruction_motor', 10)
+        self.action_instruction_publisher = self.create_publisher(String, 'instruction_action', 10)
+        self.dynamixel_instruction_publisher = self.create_publisher(String, 'instruction_dynamixel', 10)
+        self.sensor_instruction_publisher = self.create_publisher(String, 'instruction_sensor', 10)
+        self.general_instruction_publisher = self.create_publisher(String, 'instruction_general', 10)
 
         # predict_path
-        self.path_request_publisher = PathRequestPublisher()
-        self.path_response_subscriber = PathResponseSubscriber()
-        self.odometry_subscriber = OdometrySubscriber()
-        self.detected_robot_subscriber = DetectedRobotSubscriber()
+        self.path_request_publisher = self.create_publisher(String, 'path_request', 10)
+        self.path_response_subscriber = self.create_subscription(String, 'path_response', self.handle_path_response, 10)
+        self.odometry_subscriber = self.create_subscription(Point, 'odometry', self.handle_odometry, 10)
+        self.odometry_publisher = self.create_publisher(Point, 'odometry', 10)
+        self.detected_robot_subscriber = self.create_subscription(String, 'detected_robot', self.handle_detected_robot, 10)
         self.path_request_pending = False
         self.last_path_response = None
         self._lidar_reroute_done = False
-
-        self.current_command = None
 
         # Every Last feedbacks
         self.last_motor_feedback = None
@@ -95,12 +81,28 @@ class cmd_txt(Node):
         self.last_sensor_feedback = None
         self.last_general_feedback = None
 
-        self.last_ihm_data_received = None
-        self.zone_data_received = ""
-
+        self.current_command = None
         self.last_sended_command = None
 
         self.time_back_to_zone = 13
+
+        self.tirette = -1
+        self.time = -1
+        self.ihm_data = -1
+        self.color = -1
+        self.zone_color: list[list[int]] = [[3, 3, 3, 3] for _ in range(10)]
+        self.zone_data_received = ""
+        self.odometry = Point()
+        self.detected_robot = Polygon()
+
+        self.start_once = False
+        self.end_once = False
+
+        self.loop_time = 0.0001  # seconds
+
+        self.get_logger().info("cmd_txt initialisé et prêt à recevoir des commandes")
+
+        self.loop_timer = self.create_timer(self.loop_time, self.main_loop)
 
     def display_commands(self):
         for idx, command in enumerate(self.command_list):
@@ -154,33 +156,88 @@ class cmd_txt(Node):
         self.current_command = self.command_list[0] if self.command_list else None
         self.display_commands()
 
-    def handle_sensor_commands(self):
-        if self.sensor_feedback_subscriber.feedback != self.last_sensor_feedback:
-            self.last_sensor_feedback = self.sensor_feedback_subscriber.feedback
+    def handle_sensor_commands(self, feedback):
+        self.get_logger().debug(f"New feedback from sensor {feedback}")
+        if feedback.data  != self.last_sensor_feedback:
+            self.last_sensor_feedback = feedback.data
 
-    def handle_action_commands(self):
-        if self.action_feedback_subscriber.feedback != self.last_action_feedback:
-            self.last_action_feedback = self.action_feedback_subscriber.feedback
+    def handle_action_commands(self, feedback):
+        self.get_logger().debug(f"New feedback from action {feedback}")
+        if feedback.data  != self.last_action_feedback:
+            self.last_action_feedback = feedback.data
 
-    def handle_dynamixel_commands(self):
-        if self.dynamixel_feedback_subscriber.feedback != self.last_dynamixel_feedback:
-            self.last_dynamixel_feedback = self.dynamixel_feedback_subscriber.feedback
+    def handle_dynamixel_commands(self, feedback):
+        self.get_logger().debug(f"New feedback from dynamixel {feedback}")
+        if feedback.data  != self.last_dynamixel_feedback:
+            self.last_dynamixel_feedback = feedback.data
 
-    def handle_motor_commands(self):
-        if self.motor_feedback_subscriber.feedback != self.last_motor_feedback:
-            self.last_motor_feedback = self.motor_feedback_subscriber.feedback
+    def handle_motor_commands(self, feedback):
+        self.get_logger().debug(f"New feedback from motor {feedback}")
+        if feedback.data  != self.last_motor_feedback:
+            self.last_motor_feedback = feedback.data
 
-    def handle_general_commands(self):
-        if self.general_feedback_subscriber.feedback != self.last_general_feedback:
-            self.last_general_feedback = self.general_feedback_subscriber.feedback
+    def handle_general_commands(self, feedback):
+        self.get_logger().debug(f"New feedback from general {feedback}")
+        if feedback.data  != self.last_general_feedback:
+            self.last_general_feedback = feedback.data
 
-    def handle_path_response(self):
-        current = self.path_response_subscriber.path
-        if current != self.last_path_response:
-            self.last_path_response = current
+    def handle_path_response(self, current):
+        if current.data != self.last_path_response:
+            self.last_path_response = current.data
             if self.path_request_pending:
                 self.path_request_pending = False
-                self.get_logger().info(f"Réponse predict_path reçue: {len(current)} waypoints")
+                self.get_logger().info(f"Réponse predict_path reçue: {len(current.data)} waypoints")
+
+    def handle_tirette(self, tirette):
+        self.get_logger().debug(f"Tirette state changed: {tirette.data}")
+        if tirette.data != self.tirette:
+            self.tirette = tirette.data
+
+    def handle_timer(self, timer):
+        self.get_logger().debug(f"Timer updated: {timer.data}")
+        if timer.data != self.time:
+            self.time = timer.data
+
+    def handle_odometry(self, odometry: Point):
+        self.get_logger().debug(f"Odometry updated: {odometry}")
+        try:
+            self.odometry.x = odometry.x
+            self.odometry.y = odometry.y
+            self.odometry.z = odometry.z
+        except ValueError:
+            self.get_logger().error(f"Invalid odometry data: {odometry}")
+
+    def handle_detected_robot(self, detected):
+        self.get_logger().debug(f"Detected robot updated: {detected.data}")
+        points = detected.data.split(";")
+        polygon = Polygon()
+        for i in range(0, len(points), 2):
+            try:
+                x = float(points[i])
+                y = float(points[i+1])
+                polygon.points.append(Point(x, y, 0))
+            except ValueError:
+                self.get_logger().error(f"Invalid detected robot data: {detected.data}")
+        self.detected_robot = polygon
+
+    def handle_zone_data(self, zone_data):
+        if zone_data.data != self.zone_data_received:
+            self.zone_data_received = zone_data.data
+            zone = self.zone_data_received.split(":")
+            for i, data in enumerate(zone):
+                self.zone_color[i] = ZONE_POSSIBLE[f"{data}"]
+            self.get_logger().info(f"Données de la zone mises à jour: {self.zone_color}")
+    
+    def handle_color(self, color):
+        if color.data != self.color:
+            self.color = color.data
+            self.get_logger().info(f"New color: {self.color}")
+
+    def handle_ihm_data(self, ihm_data):
+        self.get_logger().debug(f"New IHM data: {ihm_data.data}")
+        if ihm_data.data != self.ihm_data:
+            self.ihm_data = ihm_data.data
+            self.get_logger().info(f"Zone de départ selectionnée : {self.ihm_data}")
 
     def handle_lidar_obstacle(self):
         if self.current_command is None:
@@ -191,7 +248,7 @@ class cmd_txt(Node):
             return
         if self._lidar_reroute_done:
             return
-        if not self.detected_robot_subscriber.polygon.points:
+        if not self.detected_robot.points:
             return
 
         gx = self.current_command.value[0]
@@ -203,15 +260,6 @@ class cmd_txt(Node):
         self.current_command = self.command_list[0]
         self.last_sended_command = None
         self._lidar_reroute_done = True
-
-    def handle_commands(self):
-        self.handle_motor_commands()
-        self.handle_action_commands()
-        self.handle_dynamixel_commands()
-        self.handle_sensor_commands()
-        self.handle_general_commands()
-        self.handle_path_response()
-        self.handle_lidar_obstacle()
 
     def is_current_command_none(self):
         return self.current_command is None
@@ -231,22 +279,24 @@ class cmd_txt(Node):
         self.get_logger().info(f"Commande suivante envoyée: [{self.current_command.encode()}]")
         self.get_logger().info(f"Attente de la validation : {self.current_command.feedback_command()}")
 
+        command = String()
+        command.data = self.current_command.encode()
         match(self.current_command.com_type):
 
             case ComType.MOTOR:
-                self.motor_instruction_publisher._publish(self.current_command.encode())
+                self.motor_instruction_publisher.publish(command)
 
             case ComType.ACTION:
-                self.action_instruction_publisher._publish(self.current_command.encode())
+                self.action_instruction_publisher.publish(command)
 
             case ComType.DYNAMIXEL:
-                self.dynamixel_instruction_publisher._publish(self.current_command.encode())
+                self.dynamixel_instruction_publisher.publish(command)
 
             case ComType.SENSOR:
-                self.sensor_instruction_publisher._publish(self.current_command.encode())
+                self.sensor_instruction_publisher.publish(command)
 
             case ComType.ALL:
-                self.general_instruction_publisher._publish(self.current_command.encode())
+                self.general_instruction_publisher.publish(command)
 
             case ComType.PREDICT_PATH:
                 sx = self.odometry_subscriber.odometry.x
@@ -255,26 +305,27 @@ class cmd_txt(Node):
                 gy = self.current_command.value[1]
                 self.last_path_response = self.path_response_subscriber.path
                 self.path_request_pending = True
-                self.path_request_publisher._publish(sx, sy, gx, gy)
+                command.data = f"{sx};{sy};{gx};{gy}"
+                self.path_request_publisher.publish(command)
                 self.get_logger().info(f"Requête de chemin envoyée: start=({sx:.1f}, {sy:.1f}) goal=({gx}, {gy})")
 
             case _:
                 self.get_logger().error(f"Type de commande inconnu: {self.current_command.com_type}")
 
     def is_motor_feedback_matching(self):
-        return self.motor_feedback_subscriber.feedback == f"{self.current_command.feedback_command()}"
+        return self.last_motor_feedback == f"{self.current_command.feedback_command()}"
     
     def is_action_feedback_matching(self):
-        return self.action_feedback_subscriber.feedback == f"{self.current_command.feedback_command()}"
+        return self.last_action_feedback == f"{self.current_command.feedback_command()}"
 
     def is_dynamixel_feedback_matching(self):
-        return self.dynamixel_feedback_subscriber.feedback == f"{self.current_command.feedback_command()}"
+        return self.last_dynamixel_feedback == f"{self.current_command.feedback_command()}"
 
     def is_sensor_feedback_matching(self):
-        return self.sensor_feedback_subscriber.feedback == f"{self.current_command.feedback_command()}"
+        return self.last_sensor_feedback == f"{self.current_command.feedback_command()}"
 
     def is_general_feedback_matching(self):
-        return self.general_feedback_subscriber.feedback == f"{self.current_command.feedback_command()}"
+        return self.last_general_feedback == f"{self.current_command.feedback_command()}"
 
     def is_path_response_matching(self):
         if self.current_command.com_type != ComType.PREDICT_PATH:
@@ -328,10 +379,13 @@ class cmd_txt(Node):
             self._lidar_reroute_done = False
 
             if completed_command.type == Type.START:
-                self.odometry_subscriber.odometry.x = float(completed_command.value[0])
-                self.odometry_subscriber.odometry.y = float(completed_command.value[1])
+                start = Point()
+                start.x = float(completed_command.value[0])
+                start.y = float(completed_command.value[1])
+                start.z = float(completed_command.value[2])
+                self.odometry_publisher.publish(start)
                 self.get_logger().info(
-                    f"Position initiale odométrie: ({completed_command.value[0]}, {completed_command.value[1]})")
+                    f"Position initiale odométrie: ({completed_command.value[0]}, {completed_command.value[1]}, {completed_command.value[2]})")
 
             if completed_command.com_type == ComType.PREDICT_PATH:
                 self.inject_path_waypoints()
@@ -350,77 +404,55 @@ class cmd_txt(Node):
 
                 self.current_command = self.command_list[0] if self.has_commands() else None
 
+    def is_time_back_to_zone(self):
+        return self.time == self.time_back_to_zone
+
     def back_to_zone(self):
         # TODO programme de retour en zone
         pass
-
-    def handle_zone_data(self):
-        if self.zone_data_subscriber.feedback != self.zone_data_received:
-            self.zone_data_received = self.zone_data_subscriber.feedback
-            zone = self.zone_data_received.split(":")
-            for i, data in enumerate(zone):
-                self.zone_color[i] = ZONE_POSSIBLE[f"{data}"]
-            self.get_logger().info(f"Données de la zone mises à jour: {self.zone_color}")
-        if self.ihm_subscriber.start.data != self.color:
-            self.color = self.ihm_subscriber.start.data
-            self.get_logger().info(f"New color: {self.color}")
-
-def idle_spin(cmd_node: cmd_txt):
-    rclpy.spin_once(cmd_node.ihm_subscriber, timeout_sec=0.00000001)
-    rclpy.spin_once(cmd_node.tirette_subscriber, timeout_sec=0.00000001)
-    rclpy.spin_once(cmd_node.zone_data_subscriber, timeout_sec=0.00000001)  
-
-def match_spin(cmd_node: cmd_txt):
-    rclpy.spin_once(cmd_node.motor_feedback_subscriber, timeout_sec=0.00000001)
-    rclpy.spin_once(cmd_node.action_feedback_subscriber, timeout_sec=0.00000001)
-    rclpy.spin_once(cmd_node.dynamixel_feedback_subscriber, timeout_sec=0.00000001)
-    rclpy.spin_once(cmd_node.sensor_feedback_subscriber, timeout_sec=0.00000001)
-    rclpy.spin_once(cmd_node.ihm_subscriber, timeout_sec=0.00000001)
-    rclpy.spin_once(cmd_node.tirette_subscriber, timeout_sec=0.00000001)
-    rclpy.spin_once(cmd_node.timer_subscriber, timeout_sec=0.00000001)
-    rclpy.spin_once(cmd_node.general_feedback_subscriber, timeout_sec=0.00000001)
-    rclpy.spin_once(cmd_node.path_response_subscriber, timeout_sec=0.00000001)
-    rclpy.spin_once(cmd_node.odometry_subscriber, timeout_sec=0.00000001)
-    rclpy.spin_once(cmd_node.detected_robot_subscriber, timeout_sec=0.00000001)
     
-def is_time_back_to_zone(cmd_node: cmd_txt):
-    return cmd_node.timer_subscriber.time == cmd_node.back_to_zone
+    def match_loop(self):
+        self.handle_lidar_obstacle()
+        self.next_command()
+        self.send_command()
 
-def start_match(cmd_node: cmd_txt):
-    while cmd_node.tirette_subscriber.tirette == 1: # boucle princiaple de jeu
+        if self.is_time_back_to_zone():
+            self.back_to_zone()
 
-            cmd_node.handle_commands()
-            cmd_node.next_command()
-            cmd_node.send_command()
+        # cmd_node.get_logger().info(f"Timer: {cmd_node.timer_subscriber.time.data:.2f}s, Current Command: {cmd_node.current_command}, Feedback: M={cmd_node.motor_feedback_subscriber.feedback} A={cmd_node.action_feedback_subscriber.feedback} D={cmd_node.dynamixel_feedback_subscriber.feedback} S={cmd_node.sensor_feedback_subscriber.feedback} G={cmd_node.general_feedback_subscriber.feedback}")
 
-            if is_time_back_to_zone(cmd_node):
-                cmd_node.back_to_zone()
-            match_spin(cmd_node)
+    def main_loop(self):
+        if self.tirette not in program_tirette:
+            self.loop_timer.cancel()
+            return
+
+        if self.tirette == -1:
+            self.command_loaded = False
+
+        elif self.tirette == 0 and self.command_loaded:
+            pass
+        
+        elif self.tirette == 0 and not self.command_loaded:
+            self.get_logger().info(f"Zone de départ selectionnée : {self.ihm_data}")
+            self.load_command(f"zone_{self.ihm_data}")
+        
+        elif self.tirette == 1: # boucle princiaple de jeu
+            if self.time == 100 and not self.start_once:
+                self.get_logger().info("Début du Match")
+                self.start_once = True
+            elif self.time == 0 and not self.end_once:
+                self.get_logger().info("Fin du Match")
+                self.end_once = True
+            self.match_loop()
+
+        else :
+            self.get_logger().warning(f"État de tirette inattendu: {self.tirette}")
 
 def main(args=None):
     rclpy.init(args=args)
     cmd_node = cmd_txt()
 
-    while cmd_node.tirette_subscriber.tirette in program_tirette:
-
-        while cmd_node.tirette_subscriber.tirette == -1:
-            idle_spin(cmd_node)
-
-            cmd_node.handle_zone_data()
-
-            cmd_node.command_loaded = False
-        cmd_node.get_logger().info(f"Zone de départ selectionnée : {cmd_node.ihm_subscriber.start.data}")
-
-        while cmd_node.tirette_subscriber.tirette == 0 and not cmd_node.command_loaded:
-            cmd_node.load_command(f"zone_{cmd_node.ihm_subscriber.start.data}")
-            idle_spin(cmd_node)
-
-        while cmd_node.tirette_subscriber.tirette == 0 and cmd_node.command_loaded:
-            idle_spin(cmd_node)
-
-        cmd_node.get_logger().info("Début du Match")
-        start_match(cmd_node)
-        cmd_node.get_logger().info("Fin du Match")
+    rclpy.spin(cmd_node)
             
     cmd_node.get_logger().info("Arrêt de cmd_txt")
     cmd_node.destroy_node()

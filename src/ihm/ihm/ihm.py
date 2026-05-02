@@ -46,12 +46,8 @@ _HAS_ROS = True
 try:
     import rclpy
     from rclpy.node import Node
-    from pubsub.ihm_pubsub import IHMPublisher, IHMSubscriber
-    from pubsub.tirette_pubsub import TirettePublisher, TiretteSubscriber
-    from pubsub.odometry_pubsub import OdometrySubscriber
-    from pubsub.timer_pubsub import TimerSubscriber
-    from pubsub.detected_robot_pubsub import DetectedRobotSubscriber
-    from pubsub.zone_data_pubsub import ZoneDataPublisher
+    from std_msgs.msg import String, Int8
+    from geometry_msgs.msg import Point, Polygon
     _HAS_ROS = True
 except ImportError:
     pass
@@ -82,30 +78,64 @@ if not _HAS_ROS:
 
 # ── Nœud ROS2 ─────────────────────────────────────────────────────────────
 class ROS2Data(Node):
+
     def __init__(self):
         super().__init__('ros2_ihm')
         self.declare_parameter("Starting", -1)
-        self.zone = self.get_parameter('Starting').get_parameter_value().integer_value
+        self.zone = str(self.get_parameter('Starting').get_parameter_value().integer_value)
 
         if self.zone is None:
-            self.zone = 0
+            self.zone = "0"
         self.get_logger().info(f"Zone de démarage du robot : {self.zone}")
 
-        self.ihm_publisher             = IHMPublisher()
-        self.zone_data_publisher       = ZoneDataPublisher()
-        self.tirette_publisher         = TirettePublisher()
-        self.odometry_subscriber       = OdometrySubscriber()
-        self.timer_subscriber          = TimerSubscriber()
-        self.tirette_subscriber        = TiretteSubscriber()
-        self.ihm_subscriber            = IHMSubscriber()
-        self.detected_robot_subscriber = DetectedRobotSubscriber()
-        self.match_started             = False
+        self.couleur = 1 if self.zone in ["2", "4", "6"] else 2
 
-        while self.ihm_subscriber.start.data != self.zone:
-            self.ihm_publisher._publish(self.zone)
-            rclpy.spin_once(self.ihm_subscriber, timeout_sec=0.00000001)
+        self.ihm_publisher             = self.create_publisher(String, 'ihm_data', 10)
+        self.color_publisher           = self.create_publisher(Int8, 'color_data', 10)
+        self.zone_data_publisher       = self.create_publisher(String, 'zone_data', 10)
+        self.tirette_publisher         = self.create_publisher(Int8, 'tirette', 10)
+
+        self.odometry_subscriber       = self.create_subscription(Point, 'odometry', self.handle_odometry, 10)
+        self.timer_subscriber          = self.create_subscription(Int8, 'timer', self.handle_timer, 10)
+        self.tirette_subscriber        = self.create_subscription(Int8, 'tirette', self.handle_tirette, 10)
+        self.ihm_subscriber            = self.create_subscription(String, 'ihm_data', self.handle_ihm_data, 10)
+        self.detected_robot_subscriber = self.subscription = self.create_subscription(Polygon, 'detected_robot', self.handle_detected_robot, 10)
+
+        self.match_started             = False
+        self.tirette = -1
+        self.timer = -1
+        self.odom = Point()
+        self.ihm_data = ""
+        self.detected_robot = Polygon()
+
+        col = Int8()
+        col.data = self.couleur
+        data = String()
+        data.data = self.zone
+
+        if not os.environ.get('DISPLAY'):
+            while self.ihm_data != self.zone:
+                self.ihm_publisher.publish(data)
+                self.color_publisher.publish(col)
             
-        self.get_logger().info(f"Zone de départ selectionnée : {self.ihm_subscriber.start.data}") 
+        self.get_logger().info(f"Zone de départ selectionnée : {self.ihm_data}") 
+
+    def handle_tirette(self, tirette: Int8):
+        self.tirette = tirette.data
+
+    def handle_timer(self, timer: Int8):
+        self.timer = timer.data
+
+    def handle_odometry(self, odometry: Point):
+        self.odom = odometry
+
+    def handle_ihm_data(self, msg: String):
+        # Traite les données envoyées par les écrans (ex: zone de départ)
+        self.ihm_data = msg.data
+
+    def handle_detected_robot(self, msg: Polygon):
+        # Traite les données de détection du robot adverse
+        self.detected_robot = msg
 
 
 # ── Application principale ────────────────────────────────────────────────
@@ -145,6 +175,7 @@ class IHMApp:
 
         if self.ros_data:
             self._ros_tick()
+
 
     # ── Barre de statut ───────────────────────────────────────────────────
     def _build_statusbar(self):
@@ -192,20 +223,10 @@ class IHMApp:
 
     # ── Tick ROS2 (100 ms) ────────────────────────────────────────────────
     def _ros_tick(self):
-        try:
-            for node in (self.ros_data.tirette_subscriber,
-                         self.ros_data.odometry_subscriber,
-                         self.ros_data.timer_subscriber):
-                rclpy.spin_once(node, timeout_sec=0)
-        except Exception:
-            pass
 
-        tirette = self.ros_data.tirette_subscriber.tirette
-        timer   = self.ros_data.timer_subscriber.time.data
-        odom    = self.ros_data.odometry_subscriber.odometry
-        self._status_vars["Tirette"].set(f"Tirette: {tirette}")
-        self._status_vars["Timer"].set(f"Timer: {timer}s")
-        self._status_vars["Pos"].set(f"X:{odom.x:.0f} Y:{odom.y:.0f}")
+        self._status_vars["Tirette"].set(f"Tirette: {self.ros_data.tirette}")
+        self._status_vars["Timer"].set(f"Timer: {self.ros_data.timer}s")
+        self._status_vars["Pos"].set(f"X:{self.ros_data.odom.x:.0f} Y:{self.ros_data.odom.y:.0f}")
 
         if self._current == "ExecutionMatch":
             self.screens["ExecutionMatch"].refresh()
@@ -213,7 +234,6 @@ class IHMApp:
             self.screens["InitPosition"].check_tirette()
 
         self.root.after(100, self._ros_tick)
-
 
 # ── Écran de base ─────────────────────────────────────────────────────────
 class BaseEcran(tk.Frame):
@@ -303,7 +323,9 @@ class ChoixCouleur(BaseEcran):
         self.app.set_couleur(couleur)
         # Envoie la couleur du robot : 1 = Bleu, 2 = Jaune
         color_id = 4 if self.app.couleur == "Bleu" else 3
-        self.app.ros_data.ihm_publisher._publish(str(color_id))
+        msg = String()
+        msg.data = str(color_id)
+        self.app.ros_data.ihm_publisher.publish(msg)
         self.app.show("ChoixTypeMatch")
 
 
@@ -428,7 +450,9 @@ class ChoixZones(BaseEcran):
     def _confirmer(self):
         data = ":".join(str(c) for c in self._configs)
         if self.app.ros_data:
-            self.app.ros_data.zone_data_publisher._publish(data)
+            msg = String()
+            msg.data = data
+            self.app.ros_data.zone_data_publisher.publish(msg)
         self.app.set_zone_data(data)
         # Feedback visuel
         self._send_btn.configure(bg=VERT, text="✓ Envoyé !")
@@ -605,7 +629,6 @@ class InitPosition(BaseEcran):
 
         if self.app.ros_data:
             self.app.ros_data.match_started = False
-            self.app.ros_data.timer_subscriber.time.data = 0
 
     def _set_bg(self, bg: str, fg: str):
         self._right_frame.configure(bg=bg)
@@ -618,18 +641,21 @@ class InitPosition(BaseEcran):
         self._lancer_btn.configure(state=tk.DISABLED, bg=GRIS)
         self._sim_btn.pack(side=tk.RIGHT, padx=(0, 8))
         if self.app.ros_data:
-            self.app.ros_data.tirette_publisher._publish(0)
+            msg = Int8()
+            msg.data = 0
+            self.app.ros_data.tirette_publisher.publish(msg)
 
     def _sim_tirette(self):
         if self.app.ros_data:
-            self.app.ros_data.tirette_publisher._publish(1)
+            msg = Int8()
+            msg.data = 1
+            self.app.ros_data.tirette_publisher.publish(msg)
 
     def check_tirette(self):
         if self._etat != self._ATTENTE:
             return
-        if self.app.ros_data:
-            if self.app.ros_data.tirette_subscriber.tirette == 1:
-                self.app.show("ExecutionMatch")
+        if self.app.ros_data and self.app.ros_data.tirette == 1:
+            self.app.show("ExecutionMatch")
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -695,7 +721,9 @@ class ExecutionMatch(BaseEcran):
 
     def _arret_urgence(self):
         if self.app.ros_data:
-            self.app.ros_data.ihm_publisher._publish("STOP")
+            # self.app.ros_data.ihm_publisher.publish("STOP")
+            # TODO : publier un message d'arrêt d'urgence via topic dédié
+            pass
 
     def _toggle_pause(self):
         self._pause_actif = not self._pause_actif
@@ -713,8 +741,8 @@ class ExecutionMatch(BaseEcran):
     def refresh(self):
         if not self.app.ros_data:
             return
-        t    = self.app.ros_data.timer_subscriber.time.data
-        odom = self.app.ros_data.odometry_subscriber.odometry
+        t    = self.app.ros_data.timer
+        odom = self.app.ros_data.odometry
         self._timer_lbl.configure(text=f"Timer : {t} s")
         self._odom_lbl.configure(
             text=f"X: {odom.x:.0f}  Y: {odom.y:.0f}  θ: {odom.z:.1f}°")
@@ -868,7 +896,7 @@ class TableTerrain(tk.Toplevel):
         if not self.winfo_exists():
             return
         self._canvas.delete("robot")
-        odom        = self.ros_data.odometry_subscriber.odometry
+        odom        = self.ros_data.odometry
         x, y, theta = odom.x, odom.y, odom.z
         cx, cy      = self._to_canvas(x, y)
         r           = 8
@@ -947,7 +975,7 @@ class Simulateur(tk.Toplevel):
                      highlightthickness=0, troughcolor="#37474F",
                      font=("Arial", 8),
                      command=lambda v, a=attr: setattr(
-                         self.ros_data.odometry_subscriber.odometry, a, float(v))
+                         self.ros_data.odometry, a, float(v))
                      ).pack(side=tk.LEFT)
 
         # Timer
@@ -966,17 +994,21 @@ class Simulateur(tk.Toplevel):
                        font=("Arial", 9)).pack(anchor="w", padx=16)
 
     def _tirer(self):
-        self.ros_data.tirette_publisher._publish(1)
+        msg = Int8()
+        msg.data = 1
+        self.ros_data.tirette_publisher.publish(msg)
         self._tir_var.set("État : 1  ✓")
 
     def _reset_tirette(self):
-        self.ros_data.tirette_publisher._publish(-1)
+        msg = Int8()
+        msg.data = -1
+        self.ros_data.tirette_publisher.publish(msg)
         self._tir_var.set("État : -1")
 
     def _auto_timer(self):
         if self._auto_var.get() and self.ros_data.match_started:
-            t = self.ros_data.timer_subscriber.time.data + 1
-            self.ros_data.timer_subscriber.time.data = t
+            t = self.ros_data.timer
+            # self.ros_data.timer = t
             self._timer_var.set(f"{t} s")
         self.after(1000, self._auto_timer)
 

@@ -8,6 +8,7 @@ class ComType(Enum):
     ACTION = auto()
     DYNAMIXEL = auto()
     ALL = auto()
+    PREDICT_PATH = auto()
 
     def __int__(self):
         return self.value
@@ -54,6 +55,8 @@ class Type(Enum):
     NONE = auto()
 
     DELAY = auto()
+
+    PATH_REQUEST = auto()
 
     def __int__(self):
         return self.value

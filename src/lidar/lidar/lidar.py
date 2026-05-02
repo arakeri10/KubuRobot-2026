@@ -1,19 +1,14 @@
 import rclpy
 from rclpy.node import Node
-from geometry_msgs.msg import Point, Polygon, Point32
 
 import math
 import time
 
 from cmd_txt.Command import Command, ComType, comTypeCmdKey
 
-from pubsub.sllidar_pubsub import SllidarSubscriber
-from pubsub.tirette_pubsub import TiretteSubscriber
-from pubsub.odometry_pubsub import OdometrySubscriber
-from pubsub.motor_pubsub import InstructionMotorSubscriber
-
-from pubsub.detected_robot_pubsub import DetectedRobotPublisher
-from pubsub.general_instruction_pubsub import GeneralInstructionsPublisher
+from std_msgs.msg import String, Int8
+from geometry_msgs.msg import Point, Polygon
+from sensor_msgs.msg import LaserScan
 
 program_tirette = [-1, 0, 1]  
 # -1: zone non sélectionnée
@@ -76,13 +71,13 @@ class Lidar(Node):
         super().__init__('lidar_node')
         self.get_logger().info("Initialisation de lidar_node")
 
-        self.lidar_subscriber = SllidarSubscriber()
-        self.tirette_subscriber = TiretteSubscriber()
-        self.odometry_subscriber = OdometrySubscriber()
-        self.motor_instruction_subscriber = InstructionMotorSubscriber()
+        self.lidar_subscriber = self.create_subscription(LaserScan, 'scan', self.handle_sllidar, 10)
+        self.tirette_subscriber = self.create_subscription(Int8, 'tirette', self.handle_tirette, 10)
+        self.odometry_subscriber = self.create_subscription(Point, 'odometry', self.handle_odometry, 10)
+        self.motor_instruction_subscriber = self.create_subscription(String, 'instruction_motor', self.handle_motor_instruction, 10)
 
-        self.detected_robot_publisher = DetectedRobotPublisher()
-        self.general_instruction_publisher = GeneralInstructionsPublisher()
+        self.detected_robot_publisher = self.create_publisher(Polygon, 'detected_robot', 10)
+        self.general_instruction_publisher = self.create_publisher(String, 'general_instruction', 10)
 
         self.robot = robot
         self.table = table
@@ -104,12 +99,16 @@ class Lidar(Node):
         self.resume_sended = True
         self.inverse_orientation = False
 
+        self.loop_time = 0.0001  # Time in seconds between each loop of the main_loop
+
         self.get_logger().info("lidar_node initialisé avec succès")
 
-    def handle_odometry(self):
-        self.robot.set_coords(self.odometry_subscriber.odometry.y,
-                              self.odometry_subscriber.odometry.x,
-                              self.odometry_subscriber.odometry.z)
+        self.main_time = self.create_timer(self.loop_time, self.main_loop)
+
+    def handle_odometry(self, odometry):
+        self.robot.set_coords(odometry.y,
+                              odometry.x,
+                              odometry.z)
                                       
         current_time = time.time()
         diff_time = current_time - self.robot.last_time
@@ -119,32 +118,43 @@ class Lidar(Node):
             self.robot.last_time = current_time
             self.robot.set_last_coords()
     
-    def handle_sllidar(self):
-        self.angle_tab = self.lidar_subscriber.angle_tab
-        self.distance_tab = self.lidar_subscriber.distance_tab
-        self.quality_tab = self.lidar_subscriber.quality_tab
-    
-    def is_reverse_instruction(self):
-        return "[10706" in self.motor_instruction_subscriber.command
+    def handle_sllidar(self, data):
+        angle_tab = []
+        distance_tab = []
+        quality_tab = []
+        
+        for i, ranges in enumerate(data.ranges):
+            if str(ranges) != "inf":
+                angle_tab.append(map_range(i, 0, (len(data.ranges) - 1), 0, 359))
+                distance_tab.append(round(ranges * 1000))
+                quality_tab.append(data.intensities[i])
 
-    def handle_orientation(self):
+                #self.get_logger().info("angle : " + str(angle_tab[-1]) + "    distance : " + str(distance_tab[-1]) + "    quality_tab : " + str(quality_tab[-1]))
+
+                self.angle_tab = angle_tab
+                self.distance_tab = distance_tab
+                self.quality_tab = quality_tab
+    
+    def handle_tirette(self, tirette):
+        self.tirette = tirette.data
+    
+    def handle_motor_instruction(self, instruction):
+        self.motor_instruction = instruction.data
         if self.is_reverse_instruction():
             self.inverse_orientation = True
+
+    def is_reverse_instruction(self):
+        return "[10706" in self.motor_instruction        
 
     def publish_robot_detected(self):
         polygon: Polygon = Polygon()
         for (x, y, theta) in self.robots_points_detected:
-            point32 = Point32()
-            point32.x = x
-            point32.y = y
-            point32.z = theta
-            polygon.points.append(point32)
-        self.detected_robot_publisher._publish(polygon)
-    
-    def handle_all(self):
-        self.handle_odometry()
-        self.handle_sllidar()
-        self.handle_orientation()
+            point = Point()
+            point.x = x
+            point.y = y
+            point.z = theta
+            polygon.points.append(point)
+        self.detected_robot_publisher.publish(polygon)
 
     def detect_robots(self):
         every_points_detected = []
@@ -211,12 +221,16 @@ class Lidar(Node):
                 # ²,self.get_logger().info(f"Robot détecté à une distance de {distance_my_robot_to_robots:.2f} mm, en dessous du seuil de {self.threshold_detection_distance} mm, envoi de la commande d'arrêt")
                 self.need_stop = True
                 if not self.stop_sended:
-                    self.general_instruction_publisher._publish(f"{self.get_stop_cmd()}")
+                    command = String()
+                    command.data = self.get_stop_cmd()
+                    self.general_instruction_publisher.publish(command)
                     self.stop_sended = True
                     self.resume_sended = False
 
         if not self.need_stop and not self.resume_sended:
-            self.general_instruction_publisher._publish(f"{self.get_resume_cmd()}")
+            command = String()
+            command.data = self.get_resume_cmd()
+            self.general_instruction_publisher.publish(command)
             self.stop_sended = False
             self.resume_sended = True
 
@@ -229,14 +243,14 @@ class Lidar(Node):
     def get_resume_cmd(self):
         return Command("A0").encode()
 
+    def main_loop(self):
+
+        self.detect_robots()
+        self.publish_robot_detected()
+        self.send_stop()
+
 def map_range(x, in_min, in_max, out_min, out_max):
     return (x - in_min) * (out_max - out_min) / (in_max - in_min) + out_min
-
-def idle_spin(lidar_node: Lidar):
-    rclpy.spin_once(lidar_node.tirette_subscriber, timeout_sec=0.00000001)
-    rclpy.spin_once(lidar_node.lidar_subscriber, timeout_sec=0.00000001)
-    rclpy.spin_once(lidar_node.odometry_subscriber, timeout_sec=0.00000001)
-    rclpy.spin_once(lidar_node.motor_instruction_subscriber, timeout_sec=0.00000001)
 
 def main(args=None):
     rclpy.init(args=args)
@@ -247,15 +261,8 @@ def main(args=None):
     lidar_node = Lidar(robot, table, threshold_detection_distance=500)
 
     lidar_node.robot.set_time()
-    # while lidar_node.tirette_subscriber.tirette in program_tirette:
-    while True:
-        idle_spin(lidar_node)
 
-        lidar_node.handle_all()
-        lidar_node.detect_robots()
-
-        lidar_node.publish_robot_detected()
-        lidar_node.send_stop()
+    rclpy.spin(lidar_node)
 
     lidar_node.get_logger().info("Arrêt de lidar_node")
     lidar_node.destroy_node()

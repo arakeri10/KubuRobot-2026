@@ -2,26 +2,18 @@ import rclpy
 from rclpy.node import Node
 from cmd_txt.Command import Command, ComType, comTypeCmdKey
 import os
-from geometry_msgs.msg import Point
 from time import sleep
 
-
-from pubsub.motor_pubsub import InstructionMotorSubscriber, FeedbackMotorPublisher
-from pubsub.action_pubsub import InstructionActionSubscriber, FeedbackActionPublisher
-from pubsub.dynamixel_pubsub import InstructionDynamixelSubscriber, FeedbackDynamixelPublisher
-from pubsub.sensor_pubsub import InstructionSensorSubscriber, FeedbackSensorPublisher
-from pubsub.general_instruction_pubsub import GeneralInstructionsSubscriber, GeneralFeedbackPublisher
-from pubsub.odometry_pubsub import OdometryPublisher
-from pubsub.com_dynamixel_pubsub import ComDynamixelPublisher
-
-from pubsub.tirette_pubsub import TiretteSubscriber
+from std_msgs.msg import String, Int8
+from geometry_msgs.msg import Point, Polygon
+from dynamixel_sdk_custom_interfaces.msg import SetPosition
 
 
 PORT_NAME = {ComType.ACTION: '/dev/STM32Action', ComType.MOTOR: '/dev/STM32Moteur'}
 VALIDE_LINK = PORT_NAME.fromkeys(PORT_NAME.keys(), False)
 GENERAL_INSTRUCTION_VALIDATION = {}
 BAUDRATE = 115200
-TIMEOUT = 10
+TIMEOUT = 1
 MAXIMUM_DELTA = 100
 MAXIMUM_DELTA_O = 20
 
@@ -38,28 +30,29 @@ class Communication(Node):
         self.serial_ports = {}
         self.initialize_serial_ports()
 
-        self.instruction_motor_subscriber = InstructionMotorSubscriber()
-        self.instruction_action_subscriber = InstructionActionSubscriber()
-        self.instruction_dynamixel_subscriber = InstructionDynamixelSubscriber()
-        self.instruction_sensor_subscriber = InstructionSensorSubscriber()
-        self.instruction_general_subscriber = GeneralInstructionsSubscriber()
+        self.instruction_motor_subscriber = self.create_subscription(String, 'instruction_motor', self.handle_motor_commands, 10)
+        self.instruction_action_subscriber = self.create_subscription(String, 'instruction_action', self.handle_action_commands, 10)
+        self.instruction_dynamixel_subscriber = self.create_subscription(String, 'instruction_dynamixel', self.handle_dynamixel_commands, 10)
+        self.instruction_sensor_subscriber = self.create_subscription(String, 'instruction_sensor', self.handle_sensor_commands, 10)
+        self.instruction_general_subscriber = self.create_subscription(String, 'instruction_general', self.handle_general_commands, 10)
 
-        self.feedback_motor_publisher = FeedbackMotorPublisher()
-        self.feedback_action_publisher = FeedbackActionPublisher()
-        self.feedback_dynamixel_publisher = FeedbackDynamixelPublisher()
-        self.feedback_sensor_publisher = FeedbackSensorPublisher()
-        self.general_feedback_publisher = GeneralFeedbackPublisher()
-        self.odometry_publisher = OdometryPublisher()
+        self.feedback_motor_publisher = self.create_publisher(String, 'motor_feedback', 10)
+        self.feedback_action_publisher = self.create_publisher(String, 'action_feedback', 10)
+        self.feedback_dynamixel_publisher = self.create_publisher(String, 'dynamixel_feedback', 10)
+        self.feedback_sensor_publisher = self.create_publisher(String, 'sensor_feedback', 10)
+        self.general_feedback_publisher = self.create_publisher(String, 'general_feedback', 10)
+        self.odometry_publisher = self.create_publisher(Point, 'odometry', 10)
 
-        self.com_dynamixel_publisher = ComDynamixelPublisher()
+        self.com_dynamixel_publisher = self.create_publisher(SetPosition, 'set_position', 10)
 
-        self.tirette_subscriber = TiretteSubscriber()
+        self.tirette_subscriber = self.create_subscription(Int8, 'tirette', self.handle_tirette, 10)
+        self.timer_subscriber = self.create_subscription(Int8, 'timer', self.handle_timer, 10)
 
-        self.last_motor_command = ""
-        self.last_action_command = ""
-        self.last_dynamixel_command = ""
-        self.last_sensor_command = ""
-        self.last_general_command = ""
+        self.last_motor_command = None
+        self.last_action_command = None
+        self.last_dynamixel_command = None
+        self.last_sensor_command = None
+        self.last_general_command = None
 
         self.dynamixel_commands: list[tuple[int, list[int], list[int]]] = [(-1, [], [])]
         del self.dynamixel_commands[0]
@@ -74,6 +67,17 @@ class Communication(Node):
 
         self.pid_o_sended = False
         self.pid_o_received = False
+
+        self.time = -1
+        self.tirette = -1
+
+        self.loop_time = 0.0001  # seconds
+
+        self.send_test_once = False
+
+        self.get_logger().info("Communication node initialized and ready to receive commands")
+
+        self.loop_timer = self.create_timer(self.loop_time, self.main_loop)
 
     def send_link_test(self, ser, com_type: ComType) -> None:
         cmd = Command("L")
@@ -98,17 +102,19 @@ class Communication(Node):
                 self.get_logger().error(f"Failed to connect to {port} for {com_type.name}: {e}")
 
     def publish_data(self, data: str) -> None:
+        command = String()
+        command.data = data
         match comTypeCmdKey[int(data[1:2], 16)]:
             case ComType.MOTOR:
-                self.feedback_motor_publisher._publish(data)
+                self.feedback_motor_publisher.publish(command)
             case ComType.DYNAMIXEL:
-                self.feedback_dynamixel_publisher._publish(data)
+                self.feedback_dynamixel_publisher.publish(command)
             case ComType.ACTION:
-                self.feedback_action_publisher._publish(data)
+                self.feedback_action_publisher.publish(command)
             case ComType.SENSOR:
-                self.feedback_sensor_publisher._publish(data)
+                self.feedback_sensor_publisher.publish(command)
             case ComType.ALL:
-                self.general_feedback_publisher._publish(data)
+                self.general_feedback_publisher.publish(command)
             case _:
                 self.get_logger().warning(f"Unknown command type received: {ComType.name}")
 
@@ -118,7 +124,7 @@ class Communication(Node):
         coordinates.x = float(cmd.value[0]) * (-1 if cmd.signed_value[0] else 1)
         coordinates.y = float(cmd.value[1]) * (-1 if cmd.signed_value[1] else 1)
         coordinates.z = float(cmd.value[2]) * (-1 if cmd.signed_value[2] else 1)
-        self.odometry_publisher._publish(coordinates)
+        self.odometry_publisher.publish(coordinates)
 
     def read_serial(self, com_type: ComType) -> None:
         if com_type in self.serial_ports:
@@ -183,45 +189,56 @@ class Communication(Node):
 
         elif com_type is ComType.DYNAMIXEL:
             ids, pos = self.fetch_dynamixel_commands(Command.decode(message).value[0])
-            self.com_dynamixel_publisher._publish(ids, pos)
-            self.feedback_dynamixel_publisher._publish(f"[{message[:-1]}{1}]")
+            data = SetPosition()
+            data.id = ids
+            data.position = pos
+            self.com_dynamixel_publisher.publish(data)
+            msg = String()
+            msg.data = f"[{message[:-1]}{1}]"
+            self.feedback_dynamixel_publisher.publish(msg)
 
         elif com_type is ComType.NONE:
             self.get_logger().warning("No communication type specified for writing.")
         else:
             self.get_logger().warning(f"No serial port configured for {com_type.name}")
 
-    def handle_motor_commands(self) -> None:
-        if self.last_motor_command != self.instruction_motor_subscriber.command:
-            self.last_motor_command = self.instruction_motor_subscriber.command
+    def handle_motor_commands(self, command: String) -> None:
+        self.get_logger().debug(f"Handling motor command: {command.data}")
+        if self.last_motor_command != command.data:
+            self.last_motor_command = command.data
             self.write_serial(ComType.MOTOR, self.last_motor_command)
 
-    def handle_action_commands(self) -> None:
-        if self.last_action_command != self.instruction_action_subscriber.command:
-            self.last_action_command = self.instruction_action_subscriber.command
+    def handle_action_commands(self, command: String) -> None:
+        self.get_logger().debug(f"Handling action command: {command.data}")
+        if self.last_action_command != command.data:
+            self.last_action_command = command.data
             self.write_serial(ComType.ACTION, self.last_action_command)
 
-    def handle_sensor_commands(self) -> None:
-        if self.last_sensor_command != self.instruction_sensor_subscriber.command:
-            self.last_sensor_command = self.instruction_sensor_subscriber.command
+    def handle_sensor_commands(self, command: String) -> None:
+        self.get_logger().debug(f"Handling sensor command: {command.data}")
+        if self.last_sensor_command != command.data:
+            self.last_sensor_command = command.data
             self.write_serial(ComType.SENSOR, self.last_sensor_command)
-        
-    def handle_dynamixel_commands(self) -> None:
-        if self.last_dynamixel_command != self.instruction_dynamixel_subscriber.command:
-            self.last_dynamixel_command = self.instruction_dynamixel_subscriber.command
+
+    def handle_dynamixel_commands(self, command: String) -> None:
+        self.get_logger().debug(f"Handling dynamixel command: {command.data}")
+        if self.last_dynamixel_command != command.data:
+            self.last_dynamixel_command = command.data
             self.write_serial(ComType.DYNAMIXEL, self.last_dynamixel_command)
 
-    def handle_general_commands(self) -> None:
-        if self.last_general_command != self.instruction_general_subscriber.command:
-            self.last_general_command = self.instruction_general_subscriber.command
+    def handle_general_commands(self, command: String) -> None:
+        self.get_logger().debug(f"Handling general command: {command.data}")
+        if self.last_general_command != command.data:
+            self.last_general_command = command.data
             self.write_serial(ComType.ALL, self.last_general_command)
 
-    def handle_commands(self) -> None:
-        self.handle_motor_commands()
-        self.handle_action_commands()
-        self.handle_sensor_commands()
-        self.handle_dynamixel_commands()
-        self.handle_general_commands()
+    def handle_tirette(self, tirette: Int8) -> None:
+        self.get_logger().debug(f"Handling tirette signal: {tirette.data}")
+        self.tirette = tirette.data
+
+    def handle_timer(self, timer: Int8) -> None:
+        self.get_logger().debug(f"Handling timer signal: {timer.data}")
+        self.time = timer.data
 
     def load_dynamixel_commands(self) -> None:
         file = os.getcwd() + "/src/cmd_txt/cmd_txt/txt/Dynamixel_Command.txt"
@@ -278,6 +295,12 @@ class Communication(Node):
             self.get_logger().warning(f"PID parameters file not found: {file}")
             return pid_params
 
+    def can_send_PID_D(self) -> bool:
+        return VALIDE_LINK[ComType.MOTOR] and not self.pid_d_sended
+
+    def can_send_PID_O(self) -> bool:
+        return VALIDE_LINK[ComType.MOTOR] and not self.pid_o_sended and self.pid_d_received
+
     def send_PID_D_parameters(self) -> None:
         distance_params = self.pid_params.get("distance", (0.0, 0.0, 0.0))
         self.write_serial(ComType.MOTOR, Command(f"MAD;{int(distance_params[0])};{int(distance_params[1])};{int(distance_params[2])}").encode())
@@ -285,6 +308,33 @@ class Communication(Node):
     def send_PID_O_parameters(self) -> None:
         angle_params = self.pid_params.get("angle", (0.0, 0.0, 0.0))
         self.write_serial(ComType.MOTOR, Command(f"MAO;{int(angle_params[0])};{int(angle_params[1])};{int(angle_params[2])}").encode())
+
+    def idle_loop(self):
+        if self.can_send_PID_D():
+            self.send_PID_D_parameters()
+            self.pid_d_sended = True
+
+        if self.can_send_PID_O():
+            self.send_PID_O_parameters()
+            self.pid_o_sended = True
+
+    def main_loop(self):
+        if self.tirette not in program_tirette:
+            self.loop_timer.cancel()
+            return
+        
+        if self.time == -1:
+            self.idle_loop()
+
+        for ser in PORT_NAME.keys():
+            self.read_serial(ser)
+        
+        # if self.time > 0 and self.time % 10 == 0 and not self.send_test_once:
+        #     self.write_serial(ComType.ALL, f"{Command("L").encode()}")
+        #     self.get_logger().info("Envoi d'un test de lien à tous les microcontrôleurs")
+        #     self.send_test_once = True
+        # elif self.time % 10 != 0:
+        #     self.send_test_once = False
 
 def is_link_test(data: str) -> bool:
     return data.startswith(f"[{Command("L").encode()[0:5]}")
@@ -301,46 +351,11 @@ def is_pid_d_instruction(data: str) -> bool:
 def is_pid_o_instruction(data: str) -> bool:
     return data.startswith(f"[{Command("MAO;-1;-1;-1").encode()[0:5]}")
 
-def can_send_PID_D(communication_node: Communication) -> bool:
-    return VALIDE_LINK[ComType.MOTOR] and not communication_node.pid_d_sended
-
-def can_send_PID_O(communication_node: Communication) -> bool:
-    return VALIDE_LINK[ComType.MOTOR] and not communication_node.pid_o_sended and communication_node.pid_d_received
-
-def idle_spin(communication_node: Communication) -> None:
-    rclpy.spin_once(communication_node.instruction_action_subscriber, timeout_sec=0.00000001)
-    rclpy.spin_once(communication_node.instruction_dynamixel_subscriber, timeout_sec=0.00000001)
-    rclpy.spin_once(communication_node.instruction_sensor_subscriber, timeout_sec=0.00000001)
-    rclpy.spin_once(communication_node.instruction_motor_subscriber, timeout_sec=0.00000001)
-    rclpy.spin_once(communication_node.instruction_general_subscriber, timeout_sec=0.00000001)
-    rclpy.spin_once(communication_node.tirette_subscriber, timeout_sec=0.00000001)
-
 def main(args=None) -> None:
     rclpy.init(args=args)
     communication_node = Communication()
 
-    while communication_node.tirette_subscriber.tirette in program_tirette:
-
-        if can_send_PID_D(communication_node):
-            communication_node.send_PID_D_parameters()
-            communication_node.pid_d_sended = True
-
-        if can_send_PID_O(communication_node):
-            communication_node.send_PID_O_parameters()
-            communication_node.pid_o_sended = True
-
-        communication_node.handle_commands()
-
-        for ser in PORT_NAME.keys():
-            communication_node.read_serial(ser)
-
-        idle_spin(communication_node)
-
-    while communication_node.tirette_subscriber.tirette != 99:
-        for ser in PORT_NAME.keys():
-            communication_node.read_serial(ser)
-
-        idle_spin(communication_node)
+    rclpy.spin(communication_node)
 
     communication_node.get_logger().info("Arrêt de communication_node")
     communication_node.destroy_node()

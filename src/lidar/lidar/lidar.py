@@ -7,7 +7,7 @@ import time
 from cmd_txt.Command import Command, ComType, comTypeCmdKey
 
 from std_msgs.msg import String, Int8
-from geometry_msgs.msg import Point, Polygon
+from geometry_msgs.msg import Point, Polygon, Point32
 from sensor_msgs.msg import LaserScan
 
 program_tirette = [-1, 0, 1]  
@@ -77,7 +77,7 @@ class Lidar(Node):
         self.motor_instruction_subscriber = self.create_subscription(String, 'instruction_motor', self.handle_motor_instruction, 10)
 
         self.detected_robot_publisher = self.create_publisher(Polygon, 'detected_robot', 10)
-        self.general_instruction_publisher = self.create_publisher(String, 'general_instruction', 10)
+        self.general_instruction_publisher = self.create_publisher(String, 'instruction_general', 10)
 
         self.robot = robot
         self.table = table
@@ -149,10 +149,10 @@ class Lidar(Node):
     def publish_robot_detected(self):
         polygon: Polygon = Polygon()
         for (x, y, theta) in self.robots_points_detected:
-            point = Point()
-            point.x = x
-            point.y = y
-            point.z = theta
+            point = Point32()
+            point.x = float(x)
+            point.y = float(y)
+            point.z = float(theta)
             polygon.points.append(point)
         self.detected_robot_publisher.publish(polygon)
 
@@ -218,7 +218,7 @@ class Lidar(Node):
             distance_my_robot_to_robots = math.sqrt((map_range(self.robot.x, 0, self.table.width, self.table.detection_border_origin_x, self.table.detection_border_width) - x) ** 2 + (map_range(self.robot.y, 0, self.table.length, self.table.detection_border_origin_y, self.table.detection_border_length) - y) ** 2)
             # self.get_logger().info(f"Distance entre le robot et le robot détecté: {distance_my_robot_to_robots:.2f} mm {self.robot.speed:.2f} mm/s")
             if distance_my_robot_to_robots < self.threshold_detection_distance + (self.robot.speed / 4): # default ratio_speed = 4 
-                # ²,self.get_logger().info(f"Robot détecté à une distance de {distance_my_robot_to_robots:.2f} mm, en dessous du seuil de {self.threshold_detection_distance} mm, envoi de la commande d'arrêt")
+                self.get_logger().info(f"Robot détecté à une distance de {distance_my_robot_to_robots:.2f} mm, en dessous du seuil de {self.threshold_detection_distance} mm, envoi de la commande d'arrêt")
                 self.need_stop = True
                 if not self.stop_sended:
                     command = String()

@@ -94,6 +94,7 @@ class ROS2Data(Node):
         self.color_publisher           = self.create_publisher(Int8, 'color_data', 10)
         self.zone_data_publisher       = self.create_publisher(String, 'zone_data', 10)
         self.tirette_publisher         = self.create_publisher(Int8, 'tirette', 10)
+        self.update_position_publisher = self.create_publisher(Point, 'update_position', 10)
 
         self.odometry_subscriber       = self.create_subscription(Point, 'odometry', self.handle_odometry, 10)
         self.timer_subscriber          = self.create_subscription(Int8, 'timer', self.handle_timer, 10)
@@ -140,6 +141,7 @@ class ROS2Data(Node):
 
 # ── Application principale ────────────────────────────────────────────────
 class IHMApp:
+
     def __init__(self, root, ros_data=None):
         self.root      = root
         self.ros_data  = ros_data
@@ -237,6 +239,7 @@ class IHMApp:
 
 # ── Écran de base ─────────────────────────────────────────────────────────
 class BaseEcran(tk.Frame):
+    
     def __init__(self, parent, app, titre, bg=FOND):
         super().__init__(parent, bg=bg)
         self.app  = app
@@ -282,7 +285,6 @@ class MenuPrincipal(BaseEcran):
 
         items = [
             ("Match",                         VERT,         lambda: app.show("ChoixCouleur")),
-            ("Config Zones Kapla",            "#00838F",    lambda: app.show("ChoixZones")),
             ("Option Lidar",                  VERT,         lambda: app.show("OptionsLidar")),
             ("Initialiser position initiale", VERT,         lambda: app.show("InitPosition")),
             ("Data",                          VERT,         lambda: app.show("DataDebug")),
@@ -458,7 +460,7 @@ class ChoixZones(BaseEcran):
         self._send_btn.configure(bg=VERT, text="✓ Envoyé !")
         self.app.root.after(1200, lambda: self._send_btn.configure(
             bg="#00838F", text="✓ Confirmer & Envoyer"))
-        self.app.back()
+        self.app.show("ChoixZones")
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -644,6 +646,11 @@ class InitPosition(BaseEcran):
             msg = Int8()
             msg.data = 0
             self.app.ros_data.tirette_publisher.publish(msg)
+            msg = Point()
+            msg.x = float(self._vars["x"].get() or 0)
+            msg.y = float(self._vars["y"].get() or 0)
+            msg.z = float(self._vars["angle"].get() or 0)
+            self.app.ros_data.update_position_publisher.publish(msg)
 
     def _sim_tirette(self):
         if self.app.ros_data:

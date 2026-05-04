@@ -1,75 +1,23 @@
-START;X1660;Y435;OR-180
-#Zone de départ : X = 16560 Y = 435 OR = -180
+START;X1700;Y435;OR-180
+#Zone de départ : X = 1700 Y = 435 OR = -180
 # Match classique Jaune
-MS1
-# Arrivé à la première Zone
-C;X1200;Y439
-OR-179
-U
-# PP451
-Y500
-U
-# D14
-Y1500
-U
-# D13
-Y800
-U
-C;X820;Y439
-U
-# D11
-Y500
-U
-# PR45
-Y1000
-U
-# D13
-Y500
-U
-MD1
-C;X1200;Y439
-U
-MD0
-OR-0
-U
-MD1
+MS2
 # Arrivé à la deuxièmé Zone
-C;X500;Y439
-U
-C;X430;Y439
-U
+C;X400;Y430
 MD0
-OR-4
-U
+OR-5
 MD1
-U
-# PP352
-# D10
+PP352
+D10
 Y1500
-U
-# D9
+D9
 Y800
-U
 MD0
 OR-90
-C;X475;Y780
-U
+C;X520;Y800
 OR-90
-U
-# D7
+D7
 Y1000
-U
-# PR35
-# D9
+PR35
+D9
 Y500
-U
-C;X475;Y1050
-# Retour à la zone de départ
-OR-45
-C;X1000;Y1500
-OR+45
-C;X1400;Y400
-OR-0
-C;X1750;Y350
-OR+90
-FIN

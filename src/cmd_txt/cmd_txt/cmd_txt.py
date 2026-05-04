@@ -68,6 +68,7 @@ class cmd_txt(Node):
         self.path_request_publisher = self.create_publisher(String, 'path_request', 10)
         self.path_response_subscriber = self.create_subscription(String, 'path_response', self.handle_path_response, 10)
         self.odometry_subscriber = self.create_subscription(Point, 'odometry', self.handle_odometry, 10)
+        self.update_position_subscriber = self.create_subscription(Point, 'update_position', self.handle_update_position, 10)
         self.odometry_publisher = self.create_publisher(Point, 'odometry', 10)
         self.detected_robot_subscriber = self.create_subscription(String, 'detected_robot', self.handle_detected_robot, 10)
         self.path_request_pending = False
@@ -141,11 +142,14 @@ class cmd_txt(Node):
                 idx = temp_lst.index(data)
                 temp_lst.pop(idx)
                 for pos, color in enumerate(self.zone_color[ZONE_GET[0]-1]):
+                    if color == 3:
+                        temp_lst.insert(idx, Command(f"PR{HAND_POS[data.subtype]}{POMP_POS[str(pos)]}"))
+                        continue
                     if color == (2 if int(self.color) % 2 else 1):
                         temp_lst.insert(idx, Command(f"PR{HAND_POS[data.subtype]}{POMP_POS[str(pos)]}"))
                         idx += 1
                     else:
-                        temp_lst.insert(-2, Command(f"PR{HAND_POS[data.subtype]}{POMP_POS[str(pos)]}"))
+                        temp_lst.insert(-21, Command(f"PR{HAND_POS[data.subtype]}{POMP_POS[str(pos)]}"))
 
                 ZONE_GET.pop(0)
         self.command_list.clear()
@@ -238,6 +242,19 @@ class cmd_txt(Node):
         if ihm_data.data != self.ihm_data:
             self.ihm_data = ihm_data.data
             self.get_logger().info(f"Zone de départ selectionnée : {self.ihm_data}")
+
+    def handle_update_position(self, position: Point):
+        self.get_logger().debug(f"Position update received: {position}")
+        try:
+            self.odometry.x = position.x
+            self.odometry.y = position.y
+            self.odometry.z = position.z
+            msg = String()
+            msg.data = Command.get_update_position_command(self.odometry.x, self.odometry.y, self.odometry.z).encode()
+            self.motor_instruction_publisher.publish(msg)
+            self.get_logger().info(f"Position mise à jour: ({position.x}, {position.y}, {position.z})")
+        except ValueError:
+            self.get_logger().error(f"Invalid position data: {position}")
 
     def handle_lidar_obstacle(self):
         if self.current_command is None:

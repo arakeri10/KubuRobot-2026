@@ -387,3 +387,17 @@ class Command():
         command.signed_value[3] = bool(int(cmd[24:25], 16))
         command.isDone = DonedCmdKey[int(cmd[25:26], 16)]
         return command
+
+    @staticmethod
+    def get_update_position_command(x: int, y: int, orientation: int) -> 'Command':
+        command = Command("NONE")
+        command.com_type = ComType.MOTOR
+        command.type = Type.UP_POS
+        command.subtype = SubType.NONE
+        command.value[0] = int(x)
+        command.signed_value[0] = False
+        command.value[1] = int(y)
+        command.signed_value[1] = False
+        command.value[2] = int(orientation)
+        command.signed_value[2] = True if orientation < 0 else False
+        return command

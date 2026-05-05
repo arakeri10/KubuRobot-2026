@@ -150,9 +150,8 @@ class IHMApp:
         self.strategie  = None  # "A" | "B" | "C" | "D"
         self.zone_data  = None  # dernier zone_data envoyé
 
-        self.root.title("CDR2026 – Interface Robot")
-        self.root.geometry("720x12000")
-        # self.root.resizable(False, False)
+        self.root.title("CDR2026 - Interface Robot")
+        self.root.geometry("1280x720")
         self.root.configure(bg=FOND)
 
         self._history = []
@@ -284,7 +283,7 @@ class MenuPrincipal(BaseEcran):
         wrap.pack(expand=True)
 
         items = [
-            ("Match",                         VERT,         lambda: app.show("ChoixCouleur")),
+            ("Match",                         VERT,         lambda: app.show("ChoixZones")),
             ("Option Lidar",                  VERT,         lambda: app.show("OptionsLidar")),
             ("Initialiser position initiale", VERT,         lambda: app.show("InitPosition")),
             ("Data",                          VERT,         lambda: app.show("DataDebug")),
@@ -460,7 +459,7 @@ class ChoixZones(BaseEcran):
         self._send_btn.configure(bg=VERT, text="✓ Envoyé !")
         self.app.root.after(1200, lambda: self._send_btn.configure(
             bg="#00838F", text="✓ Confirmer & Envoyer"))
-        self.app.show("ChoixZones")
+        self.app.show("ChoixCouleur")
 
 
 # ═══════════════════════════════════════════════════════════════════════════

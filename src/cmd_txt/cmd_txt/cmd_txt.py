@@ -87,6 +87,8 @@ class cmd_txt(Node):
 
         self.time_back_to_zone = 13
 
+        self.temporaire = -1
+
         self.tirette = -1
         self.time = -1
         self.ihm_data = -1
@@ -117,6 +119,8 @@ class cmd_txt(Node):
             for line in file:
 
                 if "#" in line:
+                    if line.strip() == "# Temporaire":
+                        self.temporaire = len(self.command_list)-1
                     line = line[:line.index("#")]
                 command = line.strip()
 
@@ -124,8 +128,9 @@ class cmd_txt(Node):
                     self.get_logger().warning("Ligne videe ou commentée ignorée")
                     continue
                 try:
-                    if command.startswith("PP"):
-                        ZONE_GET.append(int(command[-1]))
+                    if command.startswith("PP") and command[-2] == "5":
+                        if len(command) > 4:
+                            ZONE_GET.append(int(command[-1]))
                         for i in range(1, 4):
                             self.command_list.append(Command(f"PP{command[2]}{i}"))
                             self.command_list.append(Command("Y100"))
@@ -139,17 +144,18 @@ class cmd_txt(Node):
         temp_lst = [data for data in self.command_list]
         for i, data in enumerate(self.command_list):
             if data.type == Type.RELEASE:
+                if len(ZONE_GET) == 0:
+                    self.get_logger().error("Aucune zone à libérer trouvée pour la commande de release")
+                    continue
                 idx = temp_lst.index(data)
                 temp_lst.pop(idx)
                 for pos, color in enumerate(self.zone_color[ZONE_GET[0]-1]):
-                    if color == 3:
-                        temp_lst.insert(idx, Command(f"PR{HAND_POS[data.subtype]}{POMP_POS[str(pos)]}"))
-                        continue
-                    if color == (2 if int(self.color) % 2 else 1):
+                    if color == 3 or color == (2 if int(self.color) % 2 else 1):
                         temp_lst.insert(idx, Command(f"PR{HAND_POS[data.subtype]}{POMP_POS[str(pos)]}"))
                         idx += 1
+                        self.temporaire += 1
                     else:
-                        temp_lst.insert(-21, Command(f"PR{HAND_POS[data.subtype]}{POMP_POS[str(pos)]}"))
+                        temp_lst.insert(self.temporaire, Command(f"PR{HAND_POS[data.subtype]}{POMP_POS[str(pos)]}"))
 
                 ZONE_GET.pop(0)
         self.command_list.clear()

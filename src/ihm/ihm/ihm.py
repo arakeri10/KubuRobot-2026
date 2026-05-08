@@ -175,10 +175,10 @@ class IHMApp:
             frame.grid(row=0, column=0, sticky="nsew")
             self.screens[Cls.__name__] = frame
 
-        self.show("MenuPrincipal", push=False)
-
         if self.ros_data:
             self._ros_tick()
+
+        self.show("MenuPrincipal", push=False)
 
 
     # ── Barre de statut ───────────────────────────────────────────────────
@@ -254,11 +254,11 @@ class BaseEcran(tk.Frame):
 
         tk.Frame(self, height=2, bg="#B0BEC5").pack(fill=tk.X, padx=20)
 
+        self._footer = tk.Frame(self, bg=bg)
+        self._footer.pack(side=tk.BOTTOM, fill=tk.X, padx=20, pady=(0, 10))
+
         self.body = tk.Frame(self, bg=bg)
         self.body.pack(fill=tk.BOTH, expand=True, padx=20, pady=10)
-
-        self._footer = tk.Frame(self, bg=bg)
-        self._footer.pack(fill=tk.X, padx=20, pady=(0, 10))
 
         self._retour_btn = tk.Button(
             self._footer, text="← Retour", font=F_BTN_SM,
@@ -561,7 +561,7 @@ class InitPosition(BaseEcran):
         self._etat = self._SAISIE
 
         f = self.body
-        f.columnconfigure(0, weight=1, minsize=210)
+        f.columnconfigure(0, weight=1, minsize=260)
         f.columnconfigure(1, weight=2)
         f.rowconfigure(0, weight=1)
 
@@ -574,18 +574,37 @@ class InitPosition(BaseEcran):
         tk.Frame(left, height=1, bg="#B0BEC5").pack(fill=tk.X, padx=8)
 
         self._vars = {}
-        for label, key in (("X initial (mm)", "x"),
-                            ("Y initial (mm)", "y"),
-                            ("Angle initial (°)", "angle")):
+        for label, key, increments in (
+                ("X initial (mm)",    "x",     [1, 10, 100, 250]),
+                ("Y initial (mm)",    "y",     [1, 10, 100, 250]),
+                ("Angle initial (°)", "angle", [1, 15, 30, 45])):
             row_f = tk.Frame(left, bg=FOND)
-            row_f.pack(fill=tk.X, padx=12, pady=6)
+            row_f.pack(fill=tk.X, padx=12, pady=4)
             tk.Label(row_f, text=label, font=F_BTN_SM,
                      bg=FOND, anchor="w").pack(fill=tk.X)
             var = tk.StringVar(value="0")
-            tk.Entry(row_f, textvariable=var, font=F_BTN_SM,
-                     width=10, justify="center",
-                     relief=tk.FLAT, bd=1).pack(fill=tk.X, ipady=4)
             self._vars[key] = var
+            tk.Label(row_f, textvariable=var, font=("Arial", 14, "bold"),
+                     bg="white", fg=NOIR, relief=tk.SUNKEN, bd=1,
+                     anchor="center").pack(fill=tk.X, ipady=4, pady=2)
+            neg_row = tk.Frame(row_f, bg=FOND)
+            neg_row.pack(fill=tk.X)
+            for inc in reversed(increments):
+                tk.Button(neg_row, text=f"-{inc}", bg="#455A64", fg=BTN_FG,
+                          font=("Arial", 10, "bold"), relief=tk.FLAT,
+                          cursor="hand2",
+                          command=lambda k=key, d=-inc: self._step(k, d)
+                          ).pack(side=tk.LEFT, expand=True, fill=tk.X,
+                                 padx=1, pady=1, ipady=5)
+            pos_row = tk.Frame(row_f, bg=FOND)
+            pos_row.pack(fill=tk.X)
+            for inc in increments:
+                tk.Button(pos_row, text=f"+{inc}", bg=BLEU, fg=BTN_FG,
+                          font=("Arial", 10, "bold"), relief=tk.FLAT,
+                          cursor="hand2",
+                          command=lambda k=key, d=inc: self._step(k, d)
+                          ).pack(side=tk.LEFT, expand=True, fill=tk.X,
+                                 padx=1, pady=1, ipady=5)
 
         tk.Frame(left, height=1, bg="#B0BEC5").pack(fill=tk.X, padx=8, pady=6)
 
@@ -606,6 +625,25 @@ class InitPosition(BaseEcran):
             font=("Arial", 20, "bold"),
             bg=FOND, fg=NOIR, justify="center")
         self._msg_label.grid(row=0, column=0)
+
+    def _step(self, key: str, delta: int):
+        try:
+            current = int(self._vars[key].get())
+        except ValueError:
+            current = 0
+        current += delta
+        if key == "angle":
+            if current < -180 or current > 180:
+                current = current % 360
+                if current > 180:
+                    current -= 360
+        elif key == "x":
+            if current < 0 or current > 2000:
+                current = current % 2000
+        elif key == "y":
+            if current < 0 or current > 3000:
+                current = current % 3000
+        self._vars[key].set(str(current))
 
     def _extra_footer(self):
         self._lancer_btn = tk.Button(

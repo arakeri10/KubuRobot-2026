@@ -68,7 +68,8 @@ def generate_launch_description():
     lidar = Node(
             package='lidar',
             executable='lidar',
-            name='lidar'
+            name='lidar',
+            ros_arguments=['--log-level', 'info']
     )
 
     ihm = Node(
@@ -127,7 +128,7 @@ def generate_launch_description():
         scan_mode_arg,
 
         lidar_lib,
-        # lidar,
+        lidar,
 
         # Main Nodes
         ihm,

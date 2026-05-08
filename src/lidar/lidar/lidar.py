@@ -93,6 +93,8 @@ class Lidar(Node):
         self.robots_points_detected = []
         self.robots_detected = []
 
+        self.tirette = 0
+
         self.robot_stopped = False
         self.need_stop = False
         self.stop_sended = False
@@ -106,8 +108,8 @@ class Lidar(Node):
         self.main_time = self.create_timer(self.loop_time, self.main_loop)
 
     def handle_odometry(self, odometry):
-        self.robot.set_coords(odometry.y,
-                              odometry.x,
+        self.robot.set_coords(odometry.x,
+                              odometry.y,
                               odometry.z)
                                       
         current_time = time.time()
@@ -119,6 +121,7 @@ class Lidar(Node):
             self.robot.set_last_coords()
     
     def handle_sllidar(self, data):
+        self.get_logger().debug("Nouveau message LaserScan reçu")
         angle_tab = []
         distance_tab = []
         quality_tab = []
@@ -169,7 +172,6 @@ class Lidar(Node):
                 y = map_range(self.robot.y, 0, self.table.length, self.table.detection_border_origin_y, self.table.detection_border_length) + distance * math.sin(math.radians(angle + robot_angle - self.lidar_base_angle))
 
                 self.angle_direction = 180 if self.inverse_orientation else 0
-                # self.get_logger().info(f"robot_angle: {robot_angle}, angle: {angle}, angle_direction: {self.angle_direction}")
 
                 # Check if the point lies within the table boundaries
                 if (self.table.detection_border_origin_x <= x <= self.table.detection_border_width) and (self.table.detection_border_origin_y <= y <= self.table.detection_border_length):
@@ -179,7 +181,7 @@ class Lidar(Node):
                     difference_angle = (new_angle - robot_angle + self.angle_direction)
 
                     if -60 <= difference_angle <= 60:
-                        # self.get_logger().info(f"Point détecté à x: {x:.2f}, y: {y:.2f}, angle: {angle:.2f}, robot_angle: {robot_angle:.2f}, difference_angle: {difference_angle:.2f}")
+                        self.get_logger().debug(f"Point détecté à x: {x:.2f}, y: {y:.2f}, angle: {angle:.2f}, robot_angle: {robot_angle:.2f}, difference_angle: {difference_angle:.2f}")
                         points_detected.append((x, y, angle))
 
         # Group points to be a robot_detected
@@ -216,7 +218,7 @@ class Lidar(Node):
         self.need_stop = False
         for (x, y, theta) in self.robots_detected:
             distance_my_robot_to_robots = math.sqrt((map_range(self.robot.x, 0, self.table.width, self.table.detection_border_origin_x, self.table.detection_border_width) - x) ** 2 + (map_range(self.robot.y, 0, self.table.length, self.table.detection_border_origin_y, self.table.detection_border_length) - y) ** 2)
-            # self.get_logger().info(f"Distance entre le robot et le robot détecté: {distance_my_robot_to_robots:.2f} mm {self.robot.speed:.2f} mm/s")
+            self.get_logger().debug(f"Distance entre le robot et le robot détecté: {distance_my_robot_to_robots:.2f} mm {self.robot.speed:.2f} mm/s")
             if distance_my_robot_to_robots < self.threshold_detection_distance + (self.robot.speed / 4): # default ratio_speed = 4 
                 self.get_logger().info(f"Robot détecté à une distance de {distance_my_robot_to_robots:.2f} mm, en dessous du seuil de {self.threshold_detection_distance} mm, envoi de la commande d'arrêt")
                 self.need_stop = True
@@ -258,7 +260,7 @@ def main(args=None):
     robot = Robot()
     table = Table()
 
-    lidar_node = Lidar(robot, table, threshold_detection_distance=500)
+    lidar_node = Lidar(robot, table, threshold_detection_distance=700)
 
     lidar_node.robot.set_time()
 

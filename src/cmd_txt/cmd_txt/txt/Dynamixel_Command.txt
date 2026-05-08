@@ -11,19 +11,19 @@
 5/20,21/239,782 
 # prendre rear
 6/20,21/528,491 
-# get Right
+# get LeftN
 7/30,31/480,544 
-#curseur right
+#curseur LeftN
 8/30,31/391,629
-# debout Right
+# debout LeftN
 9/30,31/262,756 
-# prendre right
+# prendre LeftN
 10/30,31/528,491 
 # get Left
 11/40,41/484,535 
-#curseur left
+#curseur Right
 12/40,41/389,627
-# debout left
+# debout Right
 13/40,41/247,773 
-# prendre left
+# prendre Right
 14/40,41/528,491 

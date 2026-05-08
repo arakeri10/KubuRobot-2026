@@ -16,8 +16,9 @@ ZONE_POSSIBLE = {
     "3": [2, 2, 1, 1],
     "4": [2, 1, 2, 1],
     "5": [1, 2, 2, 1],
+    "-1": [3, 3, 3, 3]
 }
-NUM_ZONES = 6
+NUM_ZONES = 8
 
 # ── Thème ─────────────────────────────────────────────────────────────────
 VERT        = "#4CAF50"
@@ -323,10 +324,10 @@ class ChoixCouleur(BaseEcran):
     def _choisir(self, couleur: str):
         self.app.set_couleur(couleur)
         # Envoie la couleur du robot : 1 = Bleu, 2 = Jaune
-        color_id = 4 if self.app.couleur == "Bleu" else 3
-        msg = String()
-        msg.data = str(color_id)
-        self.app.ros_data.ihm_publisher.publish(msg)
+        color_id = 1 if self.app.couleur == "Bleu" else 2
+        msg = Int8()
+        msg.data = color_id
+        self.app.ros_data.color_publisher.publish(msg)
         self.app.show("ChoixTypeMatch")
 
 
@@ -347,9 +348,9 @@ class ChoixZones(BaseEcran):
         self._cards     = []
 
         f = self.body
-        for col in range(3):
+        for col in range(4):
             f.columnconfigure(col, weight=1)
-        rows = (NUM_ZONES + 2) // 3
+        rows = (NUM_ZONES + 3) // 4
         for row in range(rows):
             f.rowconfigure(row, weight=1)
         # Ligne de légende en bas
@@ -360,7 +361,7 @@ class ChoixZones(BaseEcran):
 
         # Légende
         legend = tk.Frame(f, bg=FOND)
-        legend.grid(row=rows, column=0, columnspan=3, pady=(4, 0), sticky="ew")
+        legend.grid(row=rows, column=0, columnspan=4, pady=(4, 0), sticky="ew")
         tk.Label(legend, text="■", fg=BLEU_KAPLA, bg=FOND,
                  font=("Arial", 14)).pack(side=tk.LEFT, padx=(10, 2))
         tk.Label(legend, text="Bleu (couleur 1)", bg=FOND,
@@ -373,7 +374,7 @@ class ChoixZones(BaseEcran):
                  bg=FOND, fg=GRIS, font=("Arial", 9)).pack(side=tk.LEFT, padx=20)
 
     def _make_zone_card(self, parent, idx: int):
-        row, col = divmod(idx, 3)
+        row, col = divmod(idx, 4)
 
         card = tk.Frame(parent, bg=CARD_BG, relief=tk.RAISED, bd=2,
                         cursor="hand2")
@@ -443,9 +444,9 @@ class ChoixZones(BaseEcran):
 
     def _extra_footer(self):
         self._send_btn = tk.Button(
-            self._footer, text="✓ Confirmer & Envoyer", font=F_BTN,
+            self._footer, text="✓ Confirmer & Envoyer", font=("Arial", 16, "bold"),
             bg="#00838F", fg=BTN_FG, relief=tk.FLAT, cursor="hand2",
-            padx=14, pady=6, command=self._confirmer)
+            padx=24, pady=10, command=self._confirmer)
         self._send_btn.pack(side=tk.RIGHT)
 
     def _confirmer(self):
@@ -507,32 +508,36 @@ class ChoixStrategies(BaseEcran):
         f.rowconfigure(0, weight=1)
         f.rowconfigure(1, weight=1)
         f.rowconfigure(2, weight=1)
+        f.rowconfigure(3, weight=1)
 
-        layout = [("A", 0, 0), ("C", 0, 1), ("B", 1, 0), ("D", 1, 1)]
+        layout = [("1", 0, 0, 1), ("2", 0, 1, 2), ("3", 1, 0, 3), ("4", 1, 1, 4), ("5", 2, 0, 5), ("6", 2, 1, 6)]
         self._btns = {}
-        for name, row, col in layout:
+        for name, row, col, strategie_id in layout:
             btn = tk.Button(f, text=f"Stratégie {name}",
                             bg=VERT, fg=BTN_FG, font=F_BTN,
                             relief=tk.FLAT, cursor="hand2",
-                            command=lambda n=name: self._select(n))
+                            command=lambda n=strategie_id: self._select(n))
             btn.grid(row=row, column=col, sticky="nsew", padx=8, pady=8)
-            self._btns[name] = btn
+            self._btns[strategie_id] = btn
 
         self._valider_btn = tk.Button(
             f, text="Valider", bg=GRIS, fg=BTN_FG, font=F_BTN,
             relief=tk.FLAT, state=tk.DISABLED, command=self._valider)
-        self._valider_btn.grid(row=2, column=0, columnspan=2,
-                               sticky="ew", padx=8, pady=8)
+        self._valider_btn.grid(row=3, column=0, columnspan=2,
+                               sticky="nsew", padx=8, pady=8)
 
-    def _select(self, name: str):
-        self._selected = name
+    def _select(self, strategie_id: int):
+        self._selected = strategie_id
         for n, btn in self._btns.items():
-            btn.configure(bg=VERT_F if n == name else VERT,
-                          relief=tk.SUNKEN if n == name else tk.FLAT)
+            btn.configure(bg=VERT_F if n == strategie_id else VERT,
+                          relief=tk.SUNKEN if n == strategie_id else tk.FLAT)
         self._valider_btn.configure(bg=VERT, state=tk.NORMAL)
 
     def _valider(self):
         self.app.strategie = self._selected
+        msg = String()
+        msg.data = str(self.app.strategie)
+        self.app.ros_data.ihm_publisher.publish(msg)
         self.app.show("InitPosition")
 
     def on_show(self):

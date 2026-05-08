@@ -113,7 +113,7 @@ class cmd_txt(Node):
 
     def load_command(self, file_name: str):
         self.command_list.clear()
-        files = f"{os.getcwd()}/src/cmd_txt/cmd_txt/txt/Zone/{file_name}.txt"
+        files = f"{os.getcwd()}/src/cmd_txt/cmd_txt/txt/Zone/{"Blue" if self.color == 1 else "Yellow"}/{file_name}.txt"
         self.get_logger().info(f"Chargement des commandes depuis {file_name}")
         with open(files, 'r') as file:
             for line in file:

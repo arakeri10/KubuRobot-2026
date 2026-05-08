@@ -272,18 +272,13 @@ class Command():
                 self.subtype = SubType.NONE
 
             case "N":
+                self.com_type = ComType.ACTION
+                self.type = Type.NEMA
+                self.subtype = SubType.NONE
                 if self.is_small_command(command):
                     return
-                match command[1]:
-                    case "V":
-                        self.com_type = ComType.SENSOR
-                        self.type = Type.NEMA
-                        self.subtype = SubType.VERTICAL
-                    case "H":
-                        self.com_type = ComType.SENSOR
-                        self.type = Type.NEMA
-                        self.subtype = SubType.HORIZONTAL
-
+                self.value[0] = get_value(command[1:])
+                
             case "A":
                 self.com_type = ComType.ALL
                 self.type = Type.LIDAR

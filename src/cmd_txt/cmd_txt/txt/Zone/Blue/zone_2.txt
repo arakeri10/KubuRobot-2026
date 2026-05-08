@@ -1,6 +1,6 @@
 START;X1660;Y2565;OR-180
 #Zone de départ : X = 16560 Y = 435 OR = -180
-# Match classique Jaune
+# Match classique Bleu
 MS1
 # Arrivé à la première Zone
 C;X1200;Y2561

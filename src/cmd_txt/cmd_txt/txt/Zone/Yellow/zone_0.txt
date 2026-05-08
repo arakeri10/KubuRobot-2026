@@ -1,0 +1,23 @@
+START;X1700;Y435;OR-180
+#Zone de départ : X = 1700 Y = 435 OR = -180
+# Match classique Jaune
+MS2
+# Arrivé à la deuxièmé Zone
+C;X400;Y430
+MD0
+OR-5
+MD1
+PP352
+D10
+Y1500
+D9
+Y800
+MD0
+OR-90
+C;X520;Y800
+OR-90
+D7
+Y1000
+PR35
+D9
+Y500

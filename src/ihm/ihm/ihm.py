@@ -49,6 +49,7 @@ try:
     from rclpy.node import Node
     from std_msgs.msg import String, Int8
     from geometry_msgs.msg import Point, Polygon
+    from cmd_txt.Command import Command
     _HAS_ROS = True
 except ImportError:
     pass
@@ -96,6 +97,7 @@ class ROS2Data(Node):
         self.zone_data_publisher       = self.create_publisher(String, 'zone_data', 10)
         self.tirette_publisher         = self.create_publisher(Int8, 'tirette', 10)
         self.update_position_publisher = self.create_publisher(Point, 'update_position', 10)
+        self.dynamixel_publisher         = self.create_publisher(String, 'instruction_dynamixel', 10)
 
         self.odometry_subscriber       = self.create_subscription(Point, 'odometry', self.handle_odometry, 10)
         self.timer_subscriber          = self.create_subscription(Int8, 'timer', self.handle_timer, 10)
@@ -106,7 +108,7 @@ class ROS2Data(Node):
         self.match_started             = False
         self.tirette = -1
         self.timer = -1
-        self.odom = Point()
+        self.odometry = Point()
         self.ihm_data = ""
         self.detected_robot = Polygon()
 
@@ -228,7 +230,7 @@ class IHMApp:
 
         self._status_vars["Tirette"].set(f"Tirette: {self.ros_data.tirette}")
         self._status_vars["Timer"].set(f"Timer: {self.ros_data.timer}s")
-        self._status_vars["Pos"].set(f"X:{self.ros_data.odom.x:.0f} Y:{self.ros_data.odom.y:.0f}")
+        self._status_vars["Pos"].set(f"X:{self.ros_data.odometry.x:.0f} Y:{self.ros_data.odometry.y:.0f} A:{self.ros_data.odometry.z:.0f}°")
 
         if self._current == "ExecutionMatch":
             self.screens["ExecutionMatch"].refresh()
@@ -661,6 +663,7 @@ class InitPosition(BaseEcran):
             msg = Int8()
             msg.data = 1
             self.app.ros_data.tirette_publisher.publish(msg)
+            self.app.show("ExecutionMatch")
 
     def check_tirette(self):
         if self._etat != self._ATTENTE:
@@ -812,10 +815,10 @@ class DataDebug(BaseEcran):
         f.rowconfigure(1, weight=1)
 
         entries = [
-            ("Dynamixel / data", "#1565C0", 0, 0, self._dynamixel),
-            ("Moteur 1 data",    "#1565C0", 0, 1, self._moteur),
-            ("Esc",              GRIS,      1, 0, app.back),
-            ("Jsp",              GRIS,      1, 1, self._jsp),
+            ("Dynamixel deploy", "#1565C0", 0, 0, self._dynamixel_deploy),
+            ("Dynamixel repli",  "#1565C0", 0, 1, self._dynamixel_repli),
+            ("Moteur 1 data",    "#1565C0", 1, 0, self._moteur),
+            ("Esc",              GRIS,      1, 1, app.back),
         ]
         for text, color, row, col, cmd in entries:
             tk.Button(f, text=text, bg=color, fg=BTN_FG,
@@ -829,9 +832,19 @@ class DataDebug(BaseEcran):
                   padx=14, pady=6, command=self.app.root.destroy
                   ).pack(side=tk.RIGHT)
 
-    def _dynamixel(self): pass
+    def _dynamixel_deploy(self):
+        cmd = Command("D14")
+        msg = String()
+        msg.data = cmd.encode()
+        self.app.ros_data.dynamixel_publisher.publish(msg)
+    
+    def _dynamixel_repli(self):
+        cmd = Command("D13")
+        msg = String()
+        msg.data = cmd.encode()
+        self.app.ros_data.dynamixel_publisher.publish(msg)
+
     def _moteur(self):    pass
-    def _jsp(self):       pass
 
 
 # ═══════════════════════════════════════════════════════════════════════════

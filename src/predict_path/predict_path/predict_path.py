@@ -194,7 +194,7 @@ class PredictPath(Node):
                 else:
                     n_forb += 1
         self.get_logger().info(
-            f'Grille {cols}×{rows}  |  '
+            f'Grille {cols}x{rows}  |  '
             f'libres: {n_free}  restreintes: {n_restr}  interdites: {n_forb}'
         )
 

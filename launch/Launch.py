@@ -144,5 +144,5 @@ def generate_launch_description():
         ),
 
         # Sub Nodes
-        predict_path,
+        # predict_path,
     ])

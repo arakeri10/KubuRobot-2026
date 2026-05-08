@@ -59,6 +59,8 @@ class Communication(Node):
 
         self.load_dynamixel_commands()
 
+        self.init_dynamixel()
+
         self.pid_params = self.load_PID_parameters()
         self.get_logger().info(f"Loaded PID parameters: {self.pid_params}")
 
@@ -268,6 +270,15 @@ class Communication(Node):
                 return (cmd[1], cmd[2])
         raise ValueError("Dynamixel command not found")
 
+    def init_dynamixel(self) -> None:
+        init_cmd = [0, 5, 9, 13]
+        for cmd in [self.fetch_dynamixel_commands(idx) for idx in init_cmd]:
+            ids, pos = cmd[0], cmd[1]
+            data = SetPosition()
+            data.id = ids
+            data.position = pos
+            self.com_dynamixel_publisher.publish(data)
+            sleep(0.1)
     def load_PID_parameters(self) -> dict[str, tuple[float, float, float]]:
         file = os.getcwd() + "/src/cmd_txt/cmd_txt/txt/PID_Parameters.txt"
         pid_params = {"distance": (0.0, 0.0, 0.0), "angle": (0.0, 0.0, 0.0)}
@@ -350,6 +361,9 @@ def is_pid_d_instruction(data: str) -> bool:
 
 def is_pid_o_instruction(data: str) -> bool:
     return data.startswith(f"[{Command("MAO;-1;-1;-1").encode()[0:5]}")
+
+def is_tirette_signal(data: str) -> bool:
+    return data.startswith(f"[{Command("T").encode()[0:5]}")
 
 def main(args=None) -> None:
     rclpy.init(args=args)

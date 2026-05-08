@@ -1,23 +1,25 @@
-# name/ids/postions
+# name/ids/positions
+# prendre front
+0/10,11/730,283 
 # get Front
 1/10,11/478,540
 # debout Front
 2/10,11/263,757
 # prendre front
-3/10,11/802,210  
+3/10,11/802,210
 # get Rear
 4/20,21/489,531 
 # debout Rear
 5/20,21/239,782 
 # prendre rear
 6/20,21/528,491 
-# get LeftN
+# get Left
 7/30,31/480,544 
-#curseur LeftN
+#curseur Left
 8/30,31/391,629
-# debout LeftN
+# debout Left
 9/30,31/262,756 
-# prendre LeftN
+# prendre Left
 10/30,31/528,491 
 # get Left
 11/40,41/484,535 

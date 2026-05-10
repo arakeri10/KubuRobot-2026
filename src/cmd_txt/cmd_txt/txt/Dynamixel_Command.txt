@@ -4,7 +4,7 @@
 # get Front
 1/10,11/478,540
 # debout Front
-2/10,11/263,757
+2/10,11/180,831
 # prendre front
 3/10,11/802,210
 # get Rear

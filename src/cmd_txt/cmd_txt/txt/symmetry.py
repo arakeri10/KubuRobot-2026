@@ -7,6 +7,9 @@ def is_coordinate(line):
 def is_angle(line):
     return line.startswith("OR")
 
+def is_start(line):
+    return line.startswith("START")
+
 def is_move(line):
     return is_coordinate(line) or is_angle(line)
 
@@ -18,9 +21,11 @@ def process_line(line):
         return f"C;{line.split(";")[1]};Y{3000-int(line.split(";")[2][1:])}"
     if is_angle(line):
         return f"OR{"+" if line[2] == "-" else "-"}{line[3:]}"
+    if is_start(line):
+        return f"START;{line.split(";")[1]};Y{3000-int(line.split(";")[2][1:])};{line.split(";")[3]}"
     return line
 
-def main():
+def symetry():
     inport_path = input("Enter the path to the input file: ")
     export_path = input("Enter the path to the output file: ")
     export_file = open(f"{export_path}.txt", 'w')
@@ -36,4 +41,4 @@ def main():
             export_file.write(export_line + "\n")
 
 if __name__ == '__main__':
-    main()
+    symetry()

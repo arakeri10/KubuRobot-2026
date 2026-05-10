@@ -220,7 +220,7 @@ class Lidar(Node):
             distance_my_robot_to_robots = math.sqrt((map_range(self.robot.x, 0, self.table.width, self.table.detection_border_origin_x, self.table.detection_border_width) - x) ** 2 + (map_range(self.robot.y, 0, self.table.length, self.table.detection_border_origin_y, self.table.detection_border_length) - y) ** 2)
             self.get_logger().debug(f"Distance entre le robot et le robot détecté: {distance_my_robot_to_robots:.2f} mm {self.robot.speed:.2f} mm/s")
             if distance_my_robot_to_robots < self.threshold_detection_distance + (self.robot.speed / 4): # default ratio_speed = 4 
-                self.get_logger().info(f"Robot détecté à une distance de {distance_my_robot_to_robots:.2f} mm, en dessous du seuil de {self.threshold_detection_distance} mm, envoi de la commande d'arrêt")
+                self.get_logger().info(f"Robot détecté à une distance de {distance_my_robot_to_robots:.2f} mm, en dessous du seuil de {self.threshold_detection_distance} mm et de {self.threshold_detection_distance + (self.robot.speed / 4)}, envoi de la commande d'arrêt")
                 self.need_stop = True
                 if not self.stop_sended:
                     command = String()
@@ -260,7 +260,7 @@ def main(args=None):
     robot = Robot()
     table = Table()
 
-    lidar_node = Lidar(robot, table, threshold_detection_distance=700)
+    lidar_node = Lidar(robot, table, threshold_detection_distance=600)
 
     lidar_node.robot.set_time()
 

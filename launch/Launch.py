@@ -1,8 +1,10 @@
 from launch import LaunchDescription
 from launch_ros.actions import Node
-from launch.actions import DeclareLaunchArgument, RegisterEventHandler
+from launch.actions import DeclareLaunchArgument, RegisterEventHandler, SetEnvironmentVariable
 from launch.event_handlers import OnProcessStart
 from launch.substitutions import LaunchConfiguration
+import os
+import yaml
 
 def generate_launch_description():
     channel_type =  LaunchConfiguration('channel_type', default='serial')
@@ -114,7 +116,7 @@ def generate_launch_description():
         )
 
 
-	package_dir = getcwd()
+    package_dir = os.getcwd()
     config_path = os.path.join(package_dir, 'launch', 'params.yaml')
 
     with open(config_path, 'r') as param:
@@ -137,9 +139,11 @@ def generate_launch_description():
         name='ROS_DISCOVERY_SERVER', value=ip_port
     )
 
-	print(f"Connexion client : {ip_port}")
+    
+    print(f"Connexion client : {ip_port}")
 
     return LaunchDescription([
+
         # Lidar Args
         channel_type_arg,
         serial_port_arg,
@@ -164,8 +168,14 @@ def generate_launch_description():
                 target_action=ihm,
                 on_start=[cmd_txt]
             )
-        ),
+        )
 
         # Sub Nodes
         # predict_path,
+
+        # Server
+        set_fast_dds,
+        set_server
+
     ])
+

@@ -13,6 +13,7 @@
 5/20,21/239,782 
 # prendre rear
 6/20,21/528,491 
+# 
 # get Left
 7/30,31/480,544 
 #curseur Left
@@ -21,7 +22,8 @@
 9/30,31/262,756 
 # prendre Left
 10/30,31/528,491 
-# get Left
+# 
+# get Right
 11/40,41/484,535 
 #curseur Right
 12/40,41/389,627

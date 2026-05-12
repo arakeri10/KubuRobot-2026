@@ -48,6 +48,8 @@ class Communication(Node):
         self.tirette_subscriber = self.create_subscription(Int8, 'tirette', self.handle_tirette, 10)
         self.timer_subscriber = self.create_subscription(Int8, 'timer', self.handle_timer, 10)
 
+        self.tirette_publisher = self.create_publisher(Int8, 'tirette', 10)
+
         self.last_motor_command = None
         self.last_action_command = None
         self.last_dynamixel_command = None
@@ -169,6 +171,9 @@ class Communication(Node):
                             self.get_logger().info(f"General validation for : {com_type}")
                             if not all(list(GENERAL_INSTRUCTION_VALIDATION.values())):
                                 return
+
+                        if is_tirette_signal(data):
+                            self.tirette_publisher(Int8(data=1))  # Publish tirette signal as Int8
 
                         self.publish_data(data)
             except Exception as e:

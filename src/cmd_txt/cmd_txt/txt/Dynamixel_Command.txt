@@ -1,10 +1,10 @@
 # name/ids/positions
-# prendre front
+# bas front
 0/10,11/730,283 
 # get Front
-1/10,11/478,540
-# debout Front
-2/10,11/180,831
+1/10,11/512,499
+# haut Front
+2/10,11/180,830
 # prendre front
 3/10,11/802,210
 # get Rear
@@ -31,3 +31,5 @@
 13/40,41/247,773 
 # prendre Right
 14/40,41/528,491 
+#avant haut replie
+15/10,11/293,720

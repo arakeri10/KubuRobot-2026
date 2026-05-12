@@ -95,6 +95,7 @@ class ROS2Data(Node):
         self.ihm_publisher             = self.create_publisher(String, 'ihm_data', 10)
         self.color_publisher           = self.create_publisher(Int8, 'color_data', 10)
         self.zone_data_publisher       = self.create_publisher(String, 'zone_data', 10)
+        self.get_zone_publisher        = self.create_publisher(Int8, 'zone', 10)
         self.tirette_publisher         = self.create_publisher(Int8, 'tirette', 10)
         self.update_position_publisher = self.create_publisher(Point, 'update_position', 10)
         self.dynamixel_publisher         = self.create_publisher(String, 'instruction_dynamixel', 10)
@@ -106,7 +107,7 @@ class ROS2Data(Node):
         self.detected_robot_subscriber = self.subscription = self.create_subscription(Polygon, 'detected_robot', self.handle_detected_robot, 10)
 
         self.match_started             = False
-        self.tirette = -1
+        self.tirette = -2
         self.timer = -1
         self.odometry = Point()
         self.ihm_data = ""
@@ -856,6 +857,7 @@ class DataDebug(BaseEcran):
             ("Dynamixel deploy", "#1565C0", 0, 0, self._dynamixel_deploy),
             ("Dynamixel repli",  "#1565C0", 0, 1, self._dynamixel_repli),
             ("Moteur 1 data",    "#1565C0", 1, 0, self._moteur),
+            ("Camera data",      "#1565C0", 1, 1, lambda: None),
             ("Esc",              GRIS,      1, 1, app.back),
         ]
         for text, color, row, col, cmd in entries:
@@ -883,6 +885,9 @@ class DataDebug(BaseEcran):
         self.app.ros_data.dynamixel_publisher.publish(msg)
 
     def _moteur(self):    pass
+    
+    def _camera(self):
+        self.app.ros_data.get_zone_publisher.publish(Int8(data=1))
 
 
 # ═══════════════════════════════════════════════════════════════════════════

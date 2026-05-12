@@ -1,48 +1,83 @@
-START;X1888;Y2818;OR-179
-# Zone de départ : X = 1888 Y = 2818 OR = 180
-# Programme de Pousse Pousse Bleu
-C;X1400;Y2818
-MS0
-C;X970;Y2818
-MD1
-C;X1500;Y2818
-MD0
-MS2
-OR+135
-C;X1000;Y2400
-OR+180
-C;X190;Y2400
+START;X1700;Y2565;OR-180
+#Zone de départ : X = 1700 Y = 435 OR = -180
+# Match classique Jaune
+N250
+D1
+Y200
+N750
+Y200
+D2
+
+#debut 
+
+
+C;X1000;Y2500
+C;X500;Y2000
+C;X467;Y1090
 OR+90
-MS0
-C;X175;Y1700
-MD1
-C;X175;Y2200
-MD0
-MS2
-OR-20
-C;X800;Y2300
-OR+90
-MS0
-C;X800;Y1700
-MD1
-C;X800;Y1900
-MD0
-MS2
+#arrivé a la premiere zone
+PP351
+Y200
+D10
+Y670
+D9
+#pris la premiere zone
+
+C;X467;Y1150
+OR+0
+C;X620;Y1150
+OR+0
+PP154
+D1
+Y670
+D2
+
+#prise de la deuxieme zone
+
+C;X447;Y1700
 OR-90
-C;X390;Y2500
-MS0
-C;X390;Y2800
-OR+0
-C;X500;Y2500
-OR+90
-C;X200;Y2350
-MD1
-C;X500;Y2500
+C;X430;y1890
+OR-90
+
+#arrivé a la zone 3
+
+PP452
+D14
+Y1000
+D13
+Y800
+#prise de la troisieme zone
+
+
 MD0
-MS2
-OR+0
-C;X1000;Y2550
-OR+0
-C;X1750;Y2700
-OR+0
+OR+90
+MD1
+C;X405;y2607
+#MD0
+OR+90
+
+PP253
+D6
+
+Y670
+D5
+#prise de la 4eme zone
+
+OR+180
+
+C;X1000;y2550
+C;X1300;y2550
+
+C;X1700;y2620
+OR+180
 FIN
+
+
+
+
+
+
+
+
+
+# code de ouf pour prendre tout by Jujux 🦶 artipic

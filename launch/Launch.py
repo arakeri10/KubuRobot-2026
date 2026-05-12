@@ -144,6 +144,10 @@ def generate_launch_description():
 
     return LaunchDescription([
 
+        # FastDDS client config — must come before any node
+        # set_fast_dds,
+        # set_server,
+
         # Lidar Args
         channel_type_arg,
         serial_port_arg,
@@ -168,14 +172,10 @@ def generate_launch_description():
                 target_action=ihm,
                 on_start=[cmd_txt]
             )
-        )
+        ),
 
         # Sub Nodes
         # predict_path,
-
-        # Server
-        set_fast_dds,
-        set_server
 
     ])
 

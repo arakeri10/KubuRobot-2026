@@ -235,7 +235,7 @@ class cmd_txt(Node):
         if zone_data.data != self.zone_data_received:
             self.zone_data_received = zone_data.data
             zone = self.zone_data_received.split(":")
-            for i, data in enumerate(zone):
+            for i, data in enumerate(zone[:-4]):
                 self.zone_color[i] = ZONE_POSSIBLE[f"{data}"]
             self.get_logger().info(f"Données de la zone mises à jour: {self.zone_color}")
     

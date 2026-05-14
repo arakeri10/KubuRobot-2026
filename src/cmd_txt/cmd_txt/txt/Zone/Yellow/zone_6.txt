@@ -1,40 +1,93 @@
-START;X1670;Y425;OR-180
-#Zone de départ : X = 1670 Y = 425 OR = -180
-# Match masterclass Jaune sans camera chill guy
+START;X1800;Y300;OR+0
+
+# Match masterclass Jaune sans camera recalage
 
 #on va se calemer sur la vitesse
-MS1 
+MS0
 
 
+# lever le bras de l'ascenseur
+D15
 
-# Arrivé à la première Zone
-C;X1200;Y429
-
-#petit delay # chill guy
+Y1000
+C;X1880;Y300
 Y200
-
-# force l'orientation pour etre sur # confident guy
+W
+Y200
+C;X1800;Y300
+Y200
+OR+90
+Y200
+C;X1800;Y170
+Y200
+W
+MD1
+Y200
+C;X1800;Y429
+Y200
 OR+180
+MD0
+D0
+Y2000
 
-#tkt pompe puis descend le bras droit puis attend que ca succ, puis remonte
-#PP451
-PP45
+
+#ca part
+MS1
+
+C;X1200;Y429
+Y200
+OR+180
+PP451
 D14
 Y1000
 D13
-
-#nique sa mere le delay
 
 C;X800;Y429
-OR+180
+Y200
+OR+90
+Y200
+C;X800;Y130
+D15
+Y300
+W
+D0
+MD1
+C;X800;Y450
+MD0
+OR-180
+PR451
 
-D14
-Y1000
-PR45
-Y500
-D13
+
+
+
+
+
+
+MD1
+
+
+C;X300;Y450
+OR+90
+MD0
+C;X300;Y120
+W
+MD1
+C;X300;Y600
+
+
+
+
+
+
+
 
 
 
 
 FIN
+
+
+
+
+
+

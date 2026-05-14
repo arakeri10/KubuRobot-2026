@@ -1,4 +1,4 @@
-START;X1670;Y425;OR-180
+START;X1720;Y425;OR-180
 #Zone de départ : X = 1670 Y = 425 OR = -180
 # Match masterclass Jaune sans camera chill guy
 
@@ -24,33 +24,26 @@ Y1000
 D13
 
 #nique sa mere le delay
-
 C;X800;Y429
-OR+180
 
 D14
-Y1000
+
+
+
 PR45
-Y500
+Y1000
 D13
-
-MD1
-C;X1200;Y700
-Y500
-C;X1054;Y900
-Y500
-C;X1054;Y1150
-Y500
-OR-90
-
-
-Y3000
-MD0
-C;X1054;Y800
+Y1000
 
 
 
 
+C;X300;Y429
+
+
+
+
+Y1000
 
 
 

@@ -1,0 +1,54 @@
+START;X1750;Y435;OR-180
+
+#Motor speed
+MS1
+D15
+
+#Callage actions
+C;X130;Y435
+OR-180
+Y2000
+#Callage
+W
+#JE RECULE
+MD1
+Y500
+
+#Avancer en 400 prendre tourner -90 et aller en 700
+C;X418;Y435
+OR-180
+Y2000
+#On active la pompe
+PP45
+Y1000
+#On descend le bras droit
+D14
+#On attends que la pompe s'active
+Y2000
+#On remonte
+D13
+Y2000
+MD0
+Y1000
+
+C;X225;Y435
+OR+90
+Y1000
+C;X225;Y200
+OR+90
+Y1000
+W
+#JE RECULE
+MD1
+Y500
+D8
+Y500
+PP35
+Y2000
+C;X225;Y700
+Y2000
+PR35
+Y2000
+D9
+Y2000
+FIN

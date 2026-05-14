@@ -318,6 +318,9 @@ class Communication(Node):
             data.position = pos
             self.com_dynamixel_publisher.publish(data)
             sleep(0.1)
+
+    
+    
     def load_PID_parameters(self) -> dict[str, tuple[float, float, float]]:
         file = os.getcwd() + "/src/cmd_txt/cmd_txt/txt/PID_Parameters.txt"
         pid_params = {"distance": (0.0, 0.0, 0.0), "angle": (0.0, 0.0, 0.0)}

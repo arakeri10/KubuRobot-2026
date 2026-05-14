@@ -16,7 +16,7 @@ Y200
 OR+180
 
 #tkt pompe puis descend le bras droit puis attend que ca succ, puis remonte
-PP45
+PP451
 D14
 Y1000
 D13
@@ -58,14 +58,14 @@ Y500
 #direction dans la bonne direction
 
 C;X250;Y220
-OR-90
+OR+90
 D12
 PP45
-OR-90
+Y200
 C;X250;Y680
 PR45
 D13
-OR-90
+OR+90
 U
 Y1000
 U
@@ -101,4 +101,4 @@ C;X1440;Y1075
 N400
 D1
 
-
+FIN

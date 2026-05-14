@@ -54,6 +54,7 @@ D3
 Y500
 D2
 Y2000
+Y80000
 C;X1750;Y350
 # Arrivé en zone de départ 
 OR+90

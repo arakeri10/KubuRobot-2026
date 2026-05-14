@@ -50,6 +50,7 @@ class cmd_txt(Node):
         self.tirette_subscriber = self.create_subscription(Int8, 'tirette', self.handle_tirette, 10)
         self.timer_subscriber = self.create_subscription(Int8, 'timer', self.handle_timer, 10)
         self.zone_data_subscriber = self.create_subscription(String, 'zone_data', self.handle_zone_data, 10)
+        self.recalage_subscriber = self.create_subscription(String, 'recalage_request', self.handle_recalage_request, 10)
 
         # Every Feedback Subscribers
         self.motor_feedback_subscriber = self.create_subscription(String, 'motor_feedback', self.handle_motor_commands, 10)
@@ -114,7 +115,15 @@ class cmd_txt(Node):
 
     def load_command(self, file_name: str):
         self.command_list.clear()
-        files = f"{os.getcwd()}/src/cmd_txt/cmd_txt/txt/Zone/{"Blue" if self.color == 1 else "Yellow"}/{file_name}.txt"
+        zone_dir = "Blue" if self.color == 1 else "Yellow"
+        default_path = f"{os.getcwd()}/src/cmd_txt/cmd_txt/txt/Zone/{zone_dir}/{file_name}.txt"
+        fallback_path = f"{os.getcwd()}/src/ihm/ihm/{file_name}.txt"
+        files = default_path if os.path.exists(default_path) else fallback_path
+        if not os.path.exists(files):
+            self.get_logger().error(
+                f"Fichier de commandes introuvable: {default_path} (fallback: {fallback_path})"
+            )
+            return
         self.get_logger().info(f"Chargement des commandes depuis {file_name}")
         with open(files, 'r') as file:
             for line in file:
@@ -129,9 +138,10 @@ class cmd_txt(Node):
                     self.get_logger().warning("Ligne videe ou commentée ignorée")
                     continue
                 try:
-                    if command.startswith("PP") and command[-2] == "5":
+                    if command.startswith("PR") and command[-2] == "5":
                         if len(command) > 4:
                             ZONE_GET.append(int(command[-1]))
+                    if command.startswith("PP") and command[-2] == "5":
                         for i in range(1, 4):
                             self.command_list.append(Command(f"PP{command[2]}{i}"))
                             self.command_list.append(Command("Y100"))
@@ -151,7 +161,7 @@ class cmd_txt(Node):
                 idx = temp_lst.index(data)
                 temp_lst.pop(idx)
                 for pos, color in enumerate(self.zone_color[ZONE_GET[0]-1]):
-                    if color == 3 or color == (2 if int(self.color) % 2 else 1):
+                    if color == 3 or color == self.color:
                         temp_lst.insert(idx, Command(f"PR{HAND_POS[data.subtype]}{POMP_POS[str(pos)]}"))
                         idx += 1
                         self.temporaire += 1
@@ -239,6 +249,14 @@ class cmd_txt(Node):
                 self.zone_color[i] = ZONE_POSSIBLE[f"{data}"]
             self.get_logger().info(f"Données de la zone mises à jour: {self.zone_color}")
     
+    def handle_recalage_request(self, msg: String):
+        file_name = (msg.data or "").strip()
+        if not file_name:
+            self.get_logger().warning("Recalage demandé sans nom de fichier")
+            return
+        self.get_logger().info(f"Recalage demandé: {file_name}")
+        self.load_command(file_name)
+    
     def handle_color(self, color):
         if color.data != self.color:
             self.color = color.data
@@ -299,7 +317,7 @@ class cmd_txt(Node):
             return
 
         self.last_sended_command = self.current_command
-
+        self.get_logger().info(f'COMMANDE : {self.current_command}')
         self.get_logger().info(f"Commande suivante envoyée: [{self.current_command.encode()}]")
         self.get_logger().info(f"Attente de la validation : {self.current_command.feedback_command()}")
 

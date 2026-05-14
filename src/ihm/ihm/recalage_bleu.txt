@@ -1,0 +1,14 @@
+START;X1800;Y300;OR+0
+START;X1700;Y2580;OR-180
+#Bleu
+# Match masterclass Jaune sans camera recalage
+
+#on va se calemer sur la vitesse
+MS0
+
+
+# lever le bras de l'ascenseur
+D15
+
+
+

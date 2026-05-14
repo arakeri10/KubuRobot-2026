@@ -358,6 +358,8 @@ class Command():
                 self.com_type = ComType.MOTOR
                 self.type = Type.MOTOR
                 self.subtype = SubType.RECALAGE
+                self.value[0] = get_value(command[1:])
+                self.signed_value[0] = False
             case _:
                 raise ValueError("Invalid command type")
 

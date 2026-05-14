@@ -14,8 +14,8 @@ if [ -n "$PID" ]; then
 fi
 
 clear
-export RMW_IMPLEMENTATION=rmw_fastrtps_cpp
-export ROS_DISCOVERY_SERVER="192.168.23.131:11811"
+# export RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+# export ROS_DISCOVERY_SERVER="192.168.23.131:11811"
 echo "[INFO] Launching CDR 2026 Workspace..."
 cd /home/eceborg/cdr2026_ws
 source /opt/ros/jazzy/setup.bash

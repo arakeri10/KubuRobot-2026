@@ -155,6 +155,13 @@ class IHMApp:
         self.strategie  = None  # "A" | "B" | "C" | "D"
         self.zone_data  = None  # dernier zone_data envoyé
 
+        # msg = Int8()
+        # msg.data = 1
+        # self.ros_data.get_logger().info(f"Envoi de la demande de publication de la caméra")
+        # self.ros_data.get_logger().info(f"Message envoyé : {msg.data}")
+        # self.ros_data.request_cam_publisher.publish(msg)
+        # sleep(10)
+
         self.root.title("CDR2026 - Interface Robot")
         self.root.geometry("1280x720")
         self.root.configure(bg=FOND)
@@ -288,7 +295,7 @@ class MenuPrincipal(BaseEcran):
         wrap.pack(expand=True)
 
         items = [
-            ("Match",                         VERT,         lambda: app.show("ChoixCouleur")),
+            ("Match",                         VERT,         lambda: app.show("ChoixZones")),
             ("Option Lidar",                  VERT,         lambda: app.show("OptionsLidar")),
             ("Initialiser position initiale", VERT,         lambda: app.show("InitPosition")),
             ("Data",                          VERT,         lambda: app.show("DataDebug")),
@@ -309,11 +316,6 @@ class MenuPrincipal(BaseEcran):
 class ChoixCouleur(BaseEcran):
     def __init__(self, parent, app):
         super().__init__(parent, app, "Choix de l'équipe")
-        msg = Int8()
-        msg.data = 1
-        self.app.ros_data.get_logger().info(f"Envoi de la demande de publication de la caméra")
-        self.app.ros_data.get_logger().info(f"Message envoyé : {msg.data}")
-        self.app.ros_data.request_cam_publisher.publish(msg)
 
         f = self.body
         f.columnconfigure(0, weight=1)
@@ -516,6 +518,8 @@ class ChoixStrategies(BaseEcran):
         f.columnconfigure(1, weight=1)
         f.rowconfigure(0, weight=1)
         f.rowconfigure(1, weight=1)
+        f.rowconfigure(2, weight=1)
+        f.rowconfigure(2, weight=1)
         f.rowconfigure(2, weight=1)
         f.rowconfigure(3, weight=1)
 
@@ -864,7 +868,7 @@ class DataDebug(BaseEcran):
             ("Dynamixel repli",  "#1565C0", 0, 1, self._dynamixel_repli),
             ("Moteur 1 data",    "#1565C0", 1, 0, self._moteur),
             ("Camera data",      "#1565C0", 1, 1, lambda: None),
-            ("Esc",              GRIS,      1, 1, app.back),
+            ("Esc",              GRIS,      2, 0, app.back),
         ]
         for text, color, row, col, cmd in entries:
             tk.Button(f, text=text, bg=color, fg=BTN_FG,
@@ -894,7 +898,6 @@ class DataDebug(BaseEcran):
     
     def _camera(self):
         self.app.ros_data.get_zone_publisher.publish(Int8(data=1))
-
 
 # ═══════════════════════════════════════════════════════════════════════════
 # Fenêtre carte du terrain (déplacement robot)

@@ -54,7 +54,7 @@ class Robot:
 
 class Table:
 
-    def __init__(self, length=3000, width=2000, detection_border_origin_x=100, detection_border_origin_y=100, detection_border_width=2825, detection_border_length=1825):
+    def __init__(self, length=3000, width=2000, detection_border_origin_x=200, detection_border_origin_y=200, detection_border_width=2600, detection_border_length=1600):
 
         self.length = length                                        # Default 3000mm
         self.width = width                                          # Default 2000mm
@@ -78,6 +78,7 @@ class Lidar(Node):
 
         self.detected_robot_publisher = self.create_publisher(Polygon, 'detected_robot', 10)
         self.general_instruction_publisher = self.create_publisher(String, 'instruction_general', 10)
+        self.motor_instruction_publisher = self.create_publisher(String, 'instruction_motor', 10)
 
         self.robot = robot
         self.table = table
@@ -119,6 +120,7 @@ class Lidar(Node):
                                         (self.robot.last_y - self.robot.y) ** 2) / (diff_time)
             self.robot.last_time = current_time
             self.robot.set_last_coords()
+        self.get_logger().info(f"Odometry reçue: x={self.robot.x:.2f} mm, y={self.robot.y:.2f} mm, theta={self.robot.theta:.2f}°, speed={self.robot.speed:.2f} mm/s")
     
     def handle_sllidar(self, data):
         self.get_logger().debug("Nouveau message LaserScan reçu")
@@ -143,11 +145,22 @@ class Lidar(Node):
     
     def handle_motor_instruction(self, instruction):
         self.motor_instruction = instruction.data
-        if self.is_reverse_instruction():
+        self.get_logger().info(f"recive data")
+        if self.is_backword_instruction():
+            self.get_logger().info(f"is backword instruction")
             self.inverse_orientation = True
+            return
+        if self.is_forward_instruction():
+            self.get_logger().info(f"is forward instruction")
+            self.inverse_orientation = False
+            return
+        
 
-    def is_reverse_instruction(self):
-        return "[10706" in self.motor_instruction        
+    def is_backword_instruction(self):
+        return "[107060001" in self.motor_instruction
+        
+    def is_forward_instruction(self):
+        return "[107060000" in self.motor_instruction   
 
     def publish_robot_detected(self):
         polygon: Polygon = Polygon()
@@ -172,7 +185,7 @@ class Lidar(Node):
                 y = map_range(self.robot.y, 0, self.table.length, self.table.detection_border_origin_y, self.table.detection_border_length) + distance * math.sin(math.radians(angle + robot_angle - self.lidar_base_angle))
 
                 self.angle_direction = 180 if self.inverse_orientation else 0
-
+                
                 # Check if the point lies within the table boundaries
                 if (self.table.detection_border_origin_x <= x <= self.table.detection_border_width) and (self.table.detection_border_origin_y <= y <= self.table.detection_border_length):
                     every_points_detected.append((x, y, angle))
@@ -215,34 +228,44 @@ class Lidar(Node):
         return robots_detected
 
     def send_stop(self):
-        self.need_stop = False
-        for (x, y, theta) in self.robots_detected:
-            distance_my_robot_to_robots = math.sqrt((map_range(self.robot.x, 0, self.table.width, self.table.detection_border_origin_x, self.table.detection_border_width) - x) ** 2 + (map_range(self.robot.y, 0, self.table.length, self.table.detection_border_origin_y, self.table.detection_border_length) - y) ** 2)
-            self.get_logger().debug(f"Distance entre le robot et le robot détecté: {distance_my_robot_to_robots:.2f} mm {self.robot.speed:.2f} mm/s")
-            if distance_my_robot_to_robots < self.threshold_detection_distance + (self.robot.speed / 4): # default ratio_speed = 4 
-                self.get_logger().info(f"Robot détecté à une distance de {distance_my_robot_to_robots:.2f} mm, en dessous du seuil de {self.threshold_detection_distance} mm et de {self.threshold_detection_distance + (self.robot.speed / 4)}, envoi de la commande d'arrêt")
-                self.need_stop = True
-                if not self.stop_sended:
-                    command = String()
-                    command.data = self.get_stop_cmd()
-                    self.general_instruction_publisher.publish(command)
-                    self.stop_sended = True
-                    self.resume_sended = False
+        if self.tirette == 1:
 
-        if not self.need_stop and not self.resume_sended:
-            command = String()
-            command.data = self.get_resume_cmd()
-            self.general_instruction_publisher.publish(command)
-            self.stop_sended = False
-            self.resume_sended = True
+            self.need_stop = False
+            for (x, y, theta) in self.robots_detected:
+                distance_my_robot_to_robots = math.sqrt((map_range(self.robot.x, 0, self.table.width, self.table.detection_border_origin_x, self.table.detection_border_width) - x) ** 2 + (map_range(self.robot.y, 0, self.table.length, self.table.detection_border_origin_y, self.table.detection_border_length) - y) ** 2)
+                #self.get_logger().debug(f"Distance entre le robot et le robot détecté: {distance_my_robot_to_robots:.2f} mm {self.robot.speed:.2f} mm/s")
+                if distance_my_robot_to_robots < self.threshold_detection_distance + (self.robot.speed / 4): # default ratio_speed = 4 
+                    self.get_logger().info(f"Robot détecté à {x=} {y=} une distance de {distance_my_robot_to_robots:.2f} mm, en dessous du seuil de {self.threshold_detection_distance} mm et de {self.threshold_detection_distance + (self.robot.speed / 4)}, envoi de la commande d'arrêt")
+                    self.need_stop = True
+                    if not self.stop_sended:
+                        self.get_logger().info(">>> STOP envoyé réellement WALLAH")
+
+                        self.get_logger().info(f"Envoi de la commande d'arrêt")
+                        command = String()
+                        command.data = self.get_stop_cmd()
+                        self.general_instruction_publisher.publish(command)
+                        self.stop_sended = True
+                        self.resume_sended = False
+                        
+
+            if (not self.need_stop) and (not self.resume_sended):
+                self.get_logger().info(">>> RESUME envoyé réellement WALLAH")
+
+                command = String()
+                command.data = self.get_resume_cmd()
+                self.general_instruction_publisher.publish(command)
+                self.stop_sended = False
+                self.resume_sended = True
 
     def calculate_distance(self, point1, point2):
         return math.sqrt((point1[0] - point2[0]) ** 2 + (point1[1] - point2[1]) ** 2)
 
     def get_stop_cmd(self):
+        self.get_logger().info(f"Commande d'arrêt envoyée pipipip: {Command('A1').encode()}")
         return Command("A1").encode()
 
     def get_resume_cmd(self):
+        self.get_logger().info(f"Commande de reprise envoyée pipipip: {Command('A0').encode()}")
         return Command("A0").encode()
 
     def main_loop(self):
@@ -260,7 +283,7 @@ def main(args=None):
     robot = Robot()
     table = Table()
 
-    lidar_node = Lidar(robot, table, threshold_detection_distance=600)
+    lidar_node = Lidar(robot, table, threshold_detection_distance=400)
 
     lidar_node.robot.set_time()
 

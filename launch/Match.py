@@ -112,7 +112,7 @@ def generate_launch_description():
         scan_mode_arg,
 
         lidar_lib,
-        # lidar,
+        lidar,
 
         # Main Nodes
         ihm,

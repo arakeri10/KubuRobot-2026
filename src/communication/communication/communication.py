@@ -1,6 +1,6 @@
 import rclpy
 from rclpy.node import Node
-from cmd_txt.Command import Command, ComType, comTypeCmdKey
+from cmd_txt.Command import Command, ComType, Type, SubType, comTypeCmdKey
 import os
 from time import sleep
 
@@ -129,6 +129,7 @@ class Communication(Node):
         coordinates.y = float(cmd.value[1]) * (-1 if cmd.signed_value[1] else 1)
         coordinates.z = float(cmd.value[2]) * (-1 if cmd.signed_value[2] else 1)
         self.odometry_publisher.publish(coordinates)
+        #self.get_logger().info(f"Published odometry: x={coordinates.x} y={coordinates.y} z={coordinates.z}")
 
     def read_serial(self, com_type: ComType) -> None:
         if com_type in self.serial_ports:
@@ -173,7 +174,10 @@ class Communication(Node):
                                 return
 
                         if is_tirette_signal(data):
-                            self.tirette_publisher(Int8(data=1))  # Publish tirette signal as Int8
+                            msg = Int8()
+                            msg.data = 1
+                            self.tirette_publisher.publish(msg)
+                            self.get_logger().info(f"tirette partie")
 
                         self.publish_data(data)
             except Exception as e:
@@ -183,6 +187,8 @@ class Communication(Node):
         if com_type in self.serial_ports:
             ser = self.serial_ports[com_type]
             try:
+                if com_type is ComType.MOTOR:
+                    self.log_motor_position_command(message)
                 ser.write((f"[{message}]").encode('utf-8'))
                 self.get_logger().info(f"Sent to {com_type.name}: [{message}]")
             except Exception as e:
@@ -238,6 +244,34 @@ class Communication(Node):
         if self.last_general_command != command.data:
             self.last_general_command = command.data
             self.write_serial(ComType.ALL, self.last_general_command)
+            if (command.data.startswith("[50e0f")):
+                self.write_serial(ComType.MOTOR, self.last_motor_command)
+
+    def log_motor_position_command(self, message: str) -> None:
+        try:
+            cmd = Command.decode(message)
+        except Exception as e:
+            self.get_logger().warning(f" boup Impossible de décoder la commande moteur: {message} ({e})")
+            return
+
+        if cmd.type == Type.MOVE and cmd.subtype == SubType.COORDINATE_MOVE:
+            x = -cmd.value[0] if cmd.signed_value[0] else cmd.value[0]
+            y = -cmd.value[1] if cmd.signed_value[1] else cmd.value[1]
+            self.get_logger().info(f"boup Commande moteur position envoyée: x={x} y={y}")
+            return
+
+        if cmd.type == Type.MOVE and cmd.subtype == SubType.ORIENTATION_MOVE:
+            orientation = -cmd.value[0] if cmd.signed_value[0] else cmd.value[0]
+            self.get_logger().info(f"boup Commande moteur orientation envoyée: theta={orientation}")
+            return
+
+        if cmd.type == Type.UP_POS:
+            x = cmd.value[0]
+            y = cmd.value[1]
+            orientation = -cmd.value[2] if cmd.signed_value[2] else cmd.value[2]
+            self.get_logger().info(
+                f"boup Commande moteur update position envoyée: x={x} y={y} theta={orientation}"
+            )
 
     def handle_tirette(self, tirette: Int8) -> None:
         self.get_logger().debug(f"Handling tirette signal: {tirette.data}")

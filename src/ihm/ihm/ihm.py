@@ -98,7 +98,8 @@ class ROS2Data(Node):
         self.get_zone_publisher        = self.create_publisher(Int8, 'zone', 10)
         self.tirette_publisher         = self.create_publisher(Int8, 'tirette', 10)
         self.update_position_publisher = self.create_publisher(Point, 'update_position', 10)
-        self.dynamixel_publisher         = self.create_publisher(String, 'instruction_dynamixel', 10)
+        self.dynamixel_publisher       = self.create_publisher(String, 'instruction_dynamixel', 10)
+        self.request_cam_publisher     = self.create_publisher(Int8, 'request_cam', 10)
 
         self.odometry_subscriber       = self.create_subscription(Point, 'odometry', self.handle_odometry, 10)
         self.timer_subscriber          = self.create_subscription(Int8, 'timer', self.handle_timer, 10)
@@ -132,7 +133,7 @@ class ROS2Data(Node):
         self.timer = timer.data
 
     def handle_odometry(self, odometry: Point):
-        self.odom = odometry
+        self.odometry = odometry
 
     def handle_ihm_data(self, msg: String):
         # Traite les données envoyées par les écrans (ex: zone de départ)
@@ -228,7 +229,7 @@ class IHMApp:
 
     # ── Tick ROS2 (100 ms) ────────────────────────────────────────────────
     def _ros_tick(self):
-
+        #self.ros_data.get_logger().info(f"{self.ros_data.odometry.x}")
         self._status_vars["Tirette"].set(f"Tirette: {self.ros_data.tirette}")
         self._status_vars["Timer"].set(f"Timer: {self.ros_data.timer}s")
         self._status_vars["Pos"].set(f"X:{self.ros_data.odometry.x:.0f} Y:{self.ros_data.odometry.y:.0f} A:{self.ros_data.odometry.z:.0f}°")
@@ -287,7 +288,7 @@ class MenuPrincipal(BaseEcran):
         wrap.pack(expand=True)
 
         items = [
-            ("Match",                         VERT,         lambda: app.show("ChoixZones")),
+            ("Match",                         VERT,         lambda: app.show("ChoixCouleur")),
             ("Option Lidar",                  VERT,         lambda: app.show("OptionsLidar")),
             ("Initialiser position initiale", VERT,         lambda: app.show("InitPosition")),
             ("Data",                          VERT,         lambda: app.show("DataDebug")),
@@ -308,6 +309,11 @@ class MenuPrincipal(BaseEcran):
 class ChoixCouleur(BaseEcran):
     def __init__(self, parent, app):
         super().__init__(parent, app, "Choix de l'équipe")
+        msg = Int8()
+        msg.data = 1
+        self.app.ros_data.get_logger().info(f"Envoi de la demande de publication de la caméra")
+        self.app.ros_data.get_logger().info(f"Message envoyé : {msg.data}")
+        self.app.ros_data.request_cam_publisher.publish(msg)
 
         f = self.body
         f.columnconfigure(0, weight=1)
@@ -341,7 +347,7 @@ class ChoixZones(BaseEcran):
     """Grille de 6 zones kapla cliquables – clic gauche = config suivante."""
 
     _KAPLA_COLOR = {1: BLEU_KAPLA, 2: JAUNE_KAPLA}
-    _NUM_CONFIGS = len(ZONE_POSSIBLE)
+    _NUM_CONFIGS = len(ZONE_POSSIBLE)-1
 
     def __init__(self, parent, app):
         super().__init__(parent, app, "Configuration des zones kapla")

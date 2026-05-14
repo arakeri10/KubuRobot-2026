@@ -1,22 +1,40 @@
-START;X1700;Y435;OR-180
-#Zone de départ : X = 1700 Y = 435 OR = -180
-# Match classique Jaune
-MS2
-# Arrivé front Scene
-D2
-C;X1200;Y435
-OR-90
-C;X1200;Y800
-OR+0
-C;X1430;Y800
-OR+0
-U
-PP15
-D1
-N433
-Y2500
-D2
-MD1
-U
-C;X1300;Y800
+START;X1670;Y425;OR-180
+#Zone de départ : X = 1670 Y = 425 OR = -180
+# Match masterclass Jaune sans camera chill guy
+
+#on va se calemer sur la vitesse
+MS1 
+
+
+
+# Arrivé à la première Zone
+C;X1200;Y429
+
+#petit delay # chill guy
+Y200
+
+# force l'orientation pour etre sur # confident guy
+OR+180
+
+#tkt pompe puis descend le bras droit puis attend que ca succ, puis remonte
+#PP451
+PP45
+D14
+Y1000
+D13
+
+#nique sa mere le delay
+
+C;X800;Y429
+OR+180
+
+D14
+Y1000
+PR45
+Y500
+D13
+
+
+
+
 FIN

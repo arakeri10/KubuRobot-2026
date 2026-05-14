@@ -16,7 +16,7 @@ Y200
 OR+180
 
 #tkt pompe puis descend le bras droit puis attend que ca succ, puis remonte
-PP451
+PP45
 D14
 Y1000
 D13
@@ -39,7 +39,7 @@ OR-90
 
 
 #prise de la deuxieme zone
-PP253
+PP25
 D6
 Y670
 D5

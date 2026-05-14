@@ -76,7 +76,7 @@ class SubType(Enum):
     VALUES = auto()
 
     # STM Sensor subtypes
-    VERTICAL = auto()
+    RECALAGE = auto()
     HORIZONTAL = auto()
 
     # STM Pump subtypes
@@ -183,7 +183,7 @@ class Command():
             case "S":
                 self.com_type = ComType.ALL
                 self.type = Type.START
-                coordinates = command.split(';')
+                coordinates = command.split(';') 
 
                 self.value[0] = get_value(coordinates[1][1:]) if len(coordinates) > 1 and coordinates[1][
                     1:].isnumeric() else 112
@@ -325,7 +325,7 @@ class Command():
                 self.value[0] = get_value(command[2:])
                 self.signed_value[0] = command[2] == '-'
             case "T":
-                self.com_type = ComType.SENSOR
+                self.com_type = ComType.ACTION
                 self.type = Type.TIRETTE
                 self.subtype = SubType.NONE
             case "F":
@@ -354,6 +354,10 @@ class Command():
                 self.subtype = SubType.NONE
                 self.value[0] = get_value(command[1])
                 self.signed_value[0] = False
+            case "W" :
+                self.com_type = ComType.MOTOR
+                self.type = Type.MOTOR
+                self.subtype = SubType.RECALAGE
             case _:
                 raise ValueError("Invalid command type")
 

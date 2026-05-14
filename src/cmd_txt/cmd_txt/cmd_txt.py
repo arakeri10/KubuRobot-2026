@@ -28,7 +28,8 @@ Ordre des numéro pompes
 [3, 2, 1, 4]
 """
 ZONE_POSSIBLE = {"0": [1, 1, 2, 2], "1": [1, 2, 1, 2], "2": [2, 1, 1, 2],
-                 "3": [2, 2, 1, 1], "4": [2, 1, 2, 1], "5": [1, 2, 2, 1]}
+                 "3": [2, 2, 1, 1], "4": [2, 1, 2, 1], "5": [1, 2, 2, 1],
+                 "-1": [3, 3, 3, 3]}  # 0: zone neutre, 1: zone jaune, 2: zone bleue, 3: zone inconnue
 
 HAND_POS = {SubType.FRONT: 1, SubType.REAR: 2, SubType.LEFT: 3, SubType.RIGHT: 4}
 POMP_POS = {"0": "3", "1": "2", "2": "1", "3": "4"}
@@ -435,7 +436,7 @@ class cmd_txt(Node):
         pass
     
     def match_loop(self):
-        self.handle_lidar_obstacle()
+        # self.handle_lidar_obstacle()
         self.next_command()
         self.send_command()
 

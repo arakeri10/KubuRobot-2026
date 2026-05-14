@@ -1,63 +1,104 @@
-START;X1888;Y184;OR-180
-#Zone de départ : X = 1888 Y = 2818 OR = 180
-# Programme de Pousse Pousse jaune
-# Arrivée devant Zone 1
-C;X1400;Y184
-MS0
-Y1
-# Pousser Zone 1
-C;X1020;Y184
+START;X1670;Y425;OR-180
+#Zone de départ : X = 1670 Y = 425 OR = -180
+# Match masterclass Jaune sans camera chill guy
+
+#on va se calemer sur la vitesse
+MS1 
+
+
+# Arrivé à la première Zone
+C;X1200;Y429
+
+#petit delay # chill guy
+Y200
+
+# force l'orientation pour etre sur # confident guy
+OR+180
+
+#tkt pompe puis descend le bras droit puis attend que ca succ, puis remonte
+PP451
+D14
+Y1000
+D13
+
+
+#aller en deuxieme zone
+C;X400;Y500
+OR-90
+
+# on marche arriere bip bip bip comme la bm
 MD1
-C;X1500;Y184
+C;X385;Y354
+# arrivé a la deuxieme zone
+#petit delay # chill guy
+Y200
+
+# force l'orientation pour etre sur # confident guy
+OR-90
+
+
+
+#prise de la deuxieme zone
+PP253
+D6
+Y670
+D5
+Y670
+
+# on reavence
+
+OR+180
 MD0
-MS2
-OR-135
-# Déplacement vers Zone 2
-C;X1000;Y600
+Y200
+C;X250;Y220
+U
+#direction le curseur
+Y500
+
+#direction dans la bonne direction
+
+C;X250;Y220
+OR-90
+D12
+PP45
+OR-90
+C;X250;Y680
+PR45
+D13
+OR-90
+U
+Y1000
+U
+
+#fin du curseur
+
+#degagement du curseur
+C;X250;Y900
 OR+0
-MD1
-# Calibrage vers la Zone 2
-C;X220;Y600
-MD0
+N260
+D15
+
+#grenier
+C;X1440;Y775
+PP154
+D1
+Y1000
+# dyna sur le h
+D15 
+
+
+#on recule juste assez
+C;X1240;Y775
+
+#vers le bleu
 OR-90
-MS0
-Y1
-# Pousser Zone 2
-C;X210;Y1225
-MD1
-C;X230;Y800
-MD0
-MS2
-# Orientation et déplacement vers Zone 3
-OR+20
-C;X800;Y700
-OR-90
-MS0
-# Calibrage vers la Zone 3
-C;X800;Y1250
-MD1
-Y1
-# Pousser Zone 3
-C;X800;Y1100
-MD0
-MS2
-OR+90
-# Déplacement vers Zone 4
-C;X385;Y500
-MS0
-OR+90
-C;X385;Y300
-OR-0
-C;X595;Y510
-OR-90
-C;X300;Y650
-MD1
-C;X595;Y510
-MD0
-MS2
-OR-0
-C;X1000;Y450
-OR-0
-C;X1750;Y300
-OR-0
-FIN
+
+C;X1240;Y1075
+OR+0
+C;X1440;Y1075
+
+#on pose
+N400
+D1
+
+

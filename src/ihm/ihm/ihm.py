@@ -467,6 +467,7 @@ class ChoixZones(BaseEcran):
             msg.data = data
             self.app.ros_data.zone_data_publisher.publish(msg)
         self.app.set_zone_data(data)
+        
         # Feedback visuel
         self._send_btn.configure(bg=VERT, text="✓ Envoyé !")
         self.app.root.after(1200, lambda: self._send_btn.configure(

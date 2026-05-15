@@ -1,27 +1,98 @@
-START;X1350;Y2750;OR-90
-# recalage coté gauche
-MS0
-D15
-Y200
-C;X1350;Y2850
-Y200
-W
-MD1
-C;X1350;Y2600
-Y200
-MD0
+START;X1750;Y2565;OR-180
+
+#Motor speed
+MS1
+
+C;X1200;Y2571
+OR+180
+#On active la pompe
+PP45
+#On descend le bras droit
+D14
+#On attends que la pompe s'active
+Y1000
+#On remonte
+D13
+Y1000
+
+#Deuxième zone
+C;X800;Y2571
+OR+180
+#On descend
+Y2000
+D14
+Y1000
+PR45
+Y2000
+D13
+Y1000
+
+#Avancer en 400 prendre tourner -90 et aller en 700
+C;X400;Y2571
+OR+180
+Y2000
+#On active la pompe
+PP45
+Y500
+#On descend le bras droit
+D14
+#On attends que la pompe s'active
+Y2000
+#On remonte
+D13
+Y1000
+OR+90
+Y1000
+#On tourne
+C;X449;Y2300
+OR+90
+Y2000
+#On descend
+D14
+Y500
+PR45
+Y2000
+D13
+Y2000
+
+#Troisième zone
+C;X449;Y1920
+OR+90
+Y2000
+
+#On active la pompe
+PP45
+Y1000
+#On descend le bras droitZ
+D14
+#On attends que la pompe s'active
+Y2000
+#On remonte
+D13
+Y1000
+
+
+C;X449;Y1850
+Y1000
 OR-0
-Y200
-C;X1850;Y2600
-W
-MD1
-C;X1000;Y2600
+D1
+Y2000
+C;X601;Y1850
+Y2000
+OR-0
+#Pompe position front
+#en haut
 
-Y200
-OR-180
-Y200
-C;X1750;Y2600
-Y200
-OR-180
-D0
+Y500
+#On active la pompe
+PP15
+Y2000
+#en bas
+N750
+Y1000
+#On remonte
+N400
+D2
+Y1000
 
+FIN

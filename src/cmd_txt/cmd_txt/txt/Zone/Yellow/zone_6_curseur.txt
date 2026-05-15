@@ -21,7 +21,7 @@ Y2000
 #On active la pompe
 PP45
 Y1000
-#On descend le bras droit
+#On descend le bras droitMS
 D14
 #On attends que la pompe s'active
 Y2000

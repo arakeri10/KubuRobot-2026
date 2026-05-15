@@ -46,7 +46,7 @@ C;X130;Y435
 OR-180
 Y2000
 #Callage en avant
-W0
+W
 #JE RECULE
 MD1
 Y500
@@ -70,57 +70,43 @@ Y100
 
 #Je choppe par DERRIERE
 MS0
-C;X400;Y264
+C;X400;Y264     
 OR-90
 Y1000
-C;X400;Y278
+MD0
+C;X400;Y280
 OR-90
 Y1000
 
 #Les pompes c chiant
 PP25
-Y500
+Y1000
 #Je descend
 D6
 Y1000
 #On remonte avec les kapplas DERRIERE
 D5
 Y500
-#Callage en arrière
-W1
-Y500
 #monter bras DEVANT
 D15
 Y200
 
-MD0
-Y200
-MS1
-C;X400;Y300
-OR-90
-Y500
 
+MS1
 #On tourne vers le mur en avant
 OR-180
-Y500
-MS2
-C;X250;Y380
+Y2000
+
+C;X300;Y280
+Y2000
+OR+90
+Y2000
 #On s'approche du mur
-W0
+W
 
 MS1
 MD1
-C;X250;Y380
-OR-180
-Y200
 
-OR+90
-Y200
-MS2
-
-C;X250;Y150
-W0
-MS1
 #Pompe gauche
 PP35
 Y2000
@@ -137,7 +123,7 @@ Y1000
 
 
 #On tourne pour mettre les kapplas sur la calib 7
-OR-0
+OR+1
 Y1000
 C;X300;Y750
 Y1000
@@ -159,7 +145,7 @@ PR25
 MD0
 C;X500;Y1100
 Y2000
-OR-0
+OR-1
 Y1000
 MD1
 Y500
@@ -183,7 +169,7 @@ N400
 
 C;X500;Y1150
 Y2000
-OR-0
+OR-1
 Y1000
 
 #MACHINE DE MERDE JAIME PAS LES POMPES AVANT
@@ -238,4 +224,4 @@ OR+90
 Y1000
 C;X500;Y375
 Y2000
-OR+0
+OR+1

@@ -3,8 +3,11 @@
 
 import math
 import os
+import subprocess
 import tkinter as tk
 from time import sleep
+
+from PIL import Image, ImageTk
 
 # ── Données zones ─────────────────────────────────────────────────────────
 # Ordre des couleurs des kaplas vu depuis la gauche de la zone
@@ -19,6 +22,7 @@ ZONE_POSSIBLE = {
     "-1": [3, 3, 3, 3]
 }
 NUM_ZONES = 8
+CAPLA_COUNT = 4
 
 # ── Thème ─────────────────────────────────────────────────────────────────
 VERT        = "#4CAF50"
@@ -247,6 +251,16 @@ class IHMApp:
             self.screens["InitPosition"].check_tirette()
 
         self.root.after(100, self._ros_tick)
+    
+    def quitter(self):
+        if self.ros_data:
+            msg = Int8()
+            msg.data = 99
+            self.ros_data.tirette_publisher.publish(msg)
+            self.ros_data.get_logger().info("Arrêt de l'IHM")
+            sleep(0.2)
+        self.root.destroy()
+        subprocess.run(['pkill', '-f', 'cdr2026_ws'], timeout=3)
 
 # ── Écran de base ─────────────────────────────────────────────────────────
 class BaseEcran(tk.Frame):
@@ -299,7 +313,7 @@ class MenuPrincipal(BaseEcran):
             ("Option Lidar",                  VERT,         lambda: app.show("OptionsLidar")),
             ("Initialiser position initiale", VERT,         lambda: app.show("InitPosition")),
             ("Data",                          VERT,         lambda: app.show("DataDebug")),
-            ("Quitter",                       ROUGE,        app.root.destroy),
+            ("Quitter",                       ROUGE,        app.quitter),
         ]
         for text, color, cmd in items:
             tk.Button(wrap, text=text, bg=color, fg=BTN_FG,
@@ -346,112 +360,398 @@ class ChoixCouleur(BaseEcran):
 # 3 – Configuration des zones kapla
 # ═══════════════════════════════════════════════════════════════════════════
 class ChoixZones(BaseEcran):
-    """Grille de 6 zones kapla cliquables – clic gauche = config suivante."""
+    """Table avec zones ramassage interactives pour config kapla."""
 
-    _KAPLA_COLOR = {1: BLEU_KAPLA, 2: JAUNE_KAPLA}
-    _NUM_CONFIGS = len(ZONE_POSSIBLE)-1
+    _KAPLA_COLOR = {1: BLEU_KAPLA, 2: JAUNE_KAPLA, 3: "#9E9E9E"}
+    _NUM_CONFIGS = len(ZONE_POSSIBLE) - 1
+
+    # _ZONES_RAMASSAGE = [
+    #     ("zone_ramassage_8", 100/4, (2000-1300)/4, 250/4, (2000-1100)/4, "black"),
+    #     ("zone_ramassage_7", 100/4, (2000-500)/4, 250/4, (2000-300)/4, "black"),
+    #     ("zone_ramassage_6", 1000/4, (2000-250)/4, 1200/4, (2000-100)/4, "black"),
+    #     ("zone_ramassage_5", 1050/4, (2000-870)/4, 1250/4, (2000-725)/4, "black"),
+    #     ("zone_ramassage_1", 2750/4, (2000-1300)/4, 2900/4, (2000-1100)/4, "black"),
+    #     ("zone_ramassage_2", 2750/4, (2000-500)/4, 2900/4, (2000-300)/4, "black"),
+    #     ("zone_ramassage_3", 1800/4, (2000-250)/4, 2000/4, (2000-100)/4, "black"),
+    #     ("zone_ramassage_4", 1750/4, (2000-870)/4, 1950/4, (2000-725)/4, "black"),
+    # ]
+
+    _ZONES_RAMASSAGE = [
+        # zone 1 : 1300 100 ; 1100 250
+        ("zone_ramassage_1", 100/4, (2000-1300)/4, 250/4, (2000-1100)/4, "black"),
+
+        # zone 2 : 500 100 ; 300 250
+        ("zone_ramassage_2", 100/4, (2000-500)/4, 250/4, (2000-300)/4, "black"),
+
+        # zone 3 : 250 1000 ; 100 1200
+        ("zone_ramassage_3", 1000/4, (2000-250)/4, 1200/4, (2000-100)/4, "black"),
+
+        # zone 4 : 870 1050 ; 725 1250
+        ("zone_ramassage_4", 1050/4, (2000-870)/4, 1250/4, (2000-725)/4, "black"),
+
+        # ===== Zones miroir (axe Y = 1500, donc y' = 3000 - y) =====
+        # miroir zone 1 : 1300 2900 ; 1100 2750
+        ("zone_ramassage_5", 2750/4, (2000-1300)/4, 2900/4, (2000-1100)/4, "black"),
+
+        # miroir zone 2 : 500 2900 ; 300 2750
+        ("zone_ramassage_6", 2750/4, (2000-500)/4, 2900/4, (2000-300)/4, "black"),
+
+        # miroir zone 3 : 250 2000 ; 100 1800
+        ("zone_ramassage_7", 1800/4, (2000-250)/4, 2000/4, (2000-100)/4, "black"),
+
+        # miroir zone 4 : 870 1950 ; 725 1750
+        ("zone_ramassage_8", 1750/4, (2000-870)/4, 1950/4, (2000-725)/4, "black"),
+    ]
 
     def __init__(self, parent, app):
         super().__init__(parent, app, "Configuration des zones kapla")
-        self._configs   = [0] * NUM_ZONES   # config id actuelle par zone (0-5)
-        self._canvases  = []
-        self._id_labels = []
-        self._cards     = []
+        self._configs = [-1 for _ in range(len(self._ZONES_RAMASSAGE))]
+        self._ramassage_colors_by_zone = {}
+        self._ramassage_preview_by_zone = {}
+        self._ramassage_rects_by_name = {}
+        self._ramassage_last_logged = {}
+        self._active_menu_items = []
+        self._active_menu_capla_items = []
+        self._active_menu_zone = None
 
-        f = self.body
-        for col in range(4):
-            f.columnconfigure(col, weight=1)
-        rows = (NUM_ZONES + 3) // 4
-        for row in range(rows):
-            f.rowconfigure(row, weight=1)
-        # Ligne de légende en bas
-        f.rowconfigure(rows, weight=0)
+        self._image = Image.open(
+            os.path.join(os.path.dirname(__file__), "img", "table.png"))
+        self._image_size = self._image.size
+        self._photo = None
+        self._image_id = None
+        self._scale = 5.0
 
-        for idx in range(NUM_ZONES):
-            self._make_zone_card(f, idx)
+        self._canvas = tk.Canvas(self.body, bg=FOND, highlightthickness=0)
+        self._canvas.pack(expand=True)
 
-        # Légende
-        legend = tk.Frame(f, bg=FOND)
-        legend.grid(row=rows, column=0, columnspan=4, pady=(4, 0), sticky="ew")
-        tk.Label(legend, text="■", fg=BLEU_KAPLA, bg=FOND,
+        self._legend = tk.Frame(self.body, bg=FOND)
+        self._legend.pack(pady=(6, 0))
+        tk.Label(self._legend, text="■", fg=BLEU_KAPLA, bg=FOND,
                  font=("Arial", 14)).pack(side=tk.LEFT, padx=(10, 2))
-        tk.Label(legend, text="Bleu (couleur 1)", bg=FOND,
+        tk.Label(self._legend, text="Bleu (couleur 1)", bg=FOND,
                  font=F_BTN_SM).pack(side=tk.LEFT, padx=(0, 20))
-        tk.Label(legend, text="■", fg=JAUNE_KAPLA, bg=FOND,
+        tk.Label(self._legend, text="■", fg=JAUNE_KAPLA, bg=FOND,
                  font=("Arial", 14)).pack(side=tk.LEFT, padx=(0, 2))
-        tk.Label(legend, text="Jaune (couleur 2)", bg=FOND,
+        tk.Label(self._legend, text="Jaune (couleur 2)", bg=FOND,
                  font=F_BTN_SM).pack(side=tk.LEFT)
-        tk.Label(legend, text="  ← clic sur une zone pour changer sa config",
+        tk.Label(self._legend, text="  ← clic sur une zone ramassage pour choisir les kaplas",
                  bg=FOND, fg=GRIS, font=("Arial", 9)).pack(side=tk.LEFT, padx=20)
 
-    def _make_zone_card(self, parent, idx: int):
-        row, col = divmod(idx, 4)
+        self._render_table()
 
-        card = tk.Frame(parent, bg=CARD_BG, relief=tk.RAISED, bd=2,
-                        cursor="hand2")
-        card.grid(row=row, column=col, padx=8, pady=8, sticky="nsew")
-        card.columnconfigure(0, weight=1)
+    def _zone_orientation(self, zone_nom: str) -> str:
+        # Les 4 zones centrales sont affichees en horizontal.
+        if zone_nom.endswith("_3") or zone_nom.endswith("_4"):
+            return "horizontal"
+        if zone_nom.endswith("_7") or zone_nom.endswith("_8"):
+            return "horizontal"
+        return "vertical"
 
-        tk.Label(card, text=f"Zone {idx + 1}", bg=CARD_BG,
-                 font=("Arial", 12, "bold"), fg=NOIR).pack(pady=(8, 2))
+    def _capla_geometry(self, x1, y1, x2, y2, orientation="vertical"):
+        left = min(x1, x2)
+        right = max(x1, x2)
+        top = min(y1, y2)
+        bottom = max(y1, y2)
 
-        # Canvas pour les 4 blocs kapla
-        cv = tk.Canvas(card, height=64, bg=CARD_BG, highlightthickness=0)
-        cv.pack(fill=tk.X, padx=10, pady=4)
-        self._canvases.append(cv)
+        width = right - left
+        height = bottom - top
 
-        id_lbl = tk.Label(card, text="Config 0", bg=CARD_BG,
-                          font=("Arial", 10, "bold"), fg="#37474F")
-        id_lbl.pack(pady=(0, 8))
-        self._id_labels.append(id_lbl)
+        positions = []
+        if orientation == "horizontal":
+            side_margin = max(2.0, width * 0.08)
+            vertical_margin = max(2.0, height * 0.15)
+            gap = max(1.0, width * 0.04)
 
-        self._cards.append(card)
-        self._draw_zone(idx)
+            usable_width = max(4.0, width - (2 * side_margin) - ((CAPLA_COUNT - 1) * gap))
+            capla_width = usable_width / CAPLA_COUNT
+            capla_height = max(4.0, height * 0.55)
 
-        # Toute la carte est cliquable
-        for widget in self._get_children_recursive(card) + [card]:
-            widget.bind("<Button-1>", lambda e, i=idx: self._cycle(i))
+            capla_y1 = top + vertical_margin
+            capla_y2 = min(bottom - vertical_margin, capla_y1 + capla_height)
 
-    def _get_children_recursive(self, widget) -> list:
-        children = list(widget.winfo_children())
-        for child in list(children):
-            children.extend(self._get_children_recursive(child))
-        return children
+            for idx in range(CAPLA_COUNT):
+                x_start = left + side_margin + idx * (capla_width + gap)
+                x_end = x_start + capla_width
+                positions.append((x_start, capla_y1, x_end, capla_y2))
+        else:
+            side_margin = max(2.0, width * 0.12)
+            vertical_margin = max(2.0, height * 0.08)
+            gap = max(1.0, height * 0.04)
 
-    def _draw_zone(self, idx: int):
-        cv   = self._canvases[idx]
-        cv.update_idletasks()
-        w    = cv.winfo_width() or 200
-        colors = ZONE_POSSIBLE[str(self._configs[idx])]
+            usable_height = max(4.0, height - (2 * vertical_margin) - ((CAPLA_COUNT - 1) * gap))
+            capla_height = usable_height / CAPLA_COUNT
+            capla_width = max(4.0, width * 0.45)
 
-        cv.delete("all")
-        block_w  = max(30, (w - 20 - 3 * 6) // 4)
-        block_h  = 52
-        x_start  = (w - (4 * block_w + 3 * 6)) // 2
+            capla_x1 = left + side_margin
+            capla_x2 = min(right - side_margin, capla_x1 + capla_width)
 
-        for k, c in enumerate(colors):
-            x0 = x_start + k * (block_w + 6)
-            x1 = x0 + block_w
-            fill = self._KAPLA_COLOR[c]
-            cv.create_rectangle(x0, 6, x1, 6 + block_h,
-                                fill=fill, outline="white", width=2)
-            # Numéro de position
-            cv.create_text(x0 + block_w // 2, 6 + block_h // 2,
-                           text=str(k + 1),
-                           fill="white", font=("Arial", 12, "bold"))
+            for idx in range(CAPLA_COUNT):
+                y_start = top + vertical_margin + idx * (capla_height + gap)
+                y_end = y_start + capla_height
+                positions.append((capla_x1, y_start, capla_x2, y_end))
 
-        self._id_labels[idx].configure(
-            text=f"Config {self._configs[idx]}  –  {ZONE_POSSIBLE[str(self._configs[idx])]}")
+        return positions
 
-    def _cycle(self, idx: int):
-        self._configs[idx] = (self._configs[idx] + 1) % self._NUM_CONFIGS
-        self._draw_zone(idx)
+    def _scale_coords(self, x1, y1, x2, y2):
+        return (
+            x1 * self._scale,
+            y1 * self._scale,
+            x2 * self._scale,
+            y2 * self._scale,
+        )
+
+    def _default_kapla_color(self) -> str:
+        # Default to the selected team color when available.
+        return JAUNE_KAPLA if self.app.couleur == "Jaune" else BLEU_KAPLA
+
+    def _toggle_kapla_color(self, color: str) -> str:
+        return BLEU_KAPLA if color == JAUNE_KAPLA else JAUNE_KAPLA
+
+    def _zonepossible_id_from_colors(self, colors) -> str:
+        color_ids = []
+        for color in colors:
+            if color == BLEU_KAPLA:
+                color_ids.append(1)
+            elif color == JAUNE_KAPLA:
+                color_ids.append(2)
+            else:
+                color_ids.append(3)
+
+        for config_id, values in ZONE_POSSIBLE.items():
+            if values == color_ids:
+                return config_id
+        return "-1"
+
+    def _clear_active_menu(self):
+        for item_id in self._active_menu_items:
+            self._canvas.delete(item_id)
+        for item_id in self._active_menu_capla_items:
+            self._canvas.delete(item_id)
+        self._active_menu_items = []
+        self._active_menu_capla_items = []
+        self._active_menu_zone = None
+
+    def _update_configs_from_ramassage(self):
+        for idx, (zone_name, *_rest) in enumerate(self._ZONES_RAMASSAGE):
+            colors = self._ramassage_colors_by_zone.get(zone_name)
+            if not colors:
+                continue
+            config_id = self._zonepossible_id_from_colors(colors)
+            self._configs[idx] = config_id
+
+            if config_id != "-1" and self.app.ros_data:
+                zone_id = zone_name.split("_")[-1]
+                last_logged = self._ramassage_last_logged.get(zone_name)
+                if last_logged != config_id:
+                    self._ramassage_last_logged[zone_name] = config_id
+                    self.app.ros_data.get_logger().info(
+                        f"Zone ramassage {zone_id} remplie, ZONE_POSSIBLE={config_id}"
+                    )
+
+    def _draw_ramassage_preview(self, zone_name: str):
+        if zone_name not in self._ramassage_colors_by_zone:
+            return
+        if zone_name not in self._ramassage_rects_by_name:
+            return
+
+        if zone_name in self._ramassage_preview_by_zone:
+            for item_id in self._ramassage_preview_by_zone[zone_name]:
+                self._canvas.delete(item_id)
+
+        _, x1, y1, x2, y2, _ = next(
+            z for z in self._ZONES_RAMASSAGE if z[0] == zone_name
+        )
+        sx1, sy1, sx2, sy2 = self._scale_coords(x1, y1, x2, y2)
+        orientation = self._zone_orientation(zone_name)
+        colors = self._ramassage_colors_by_zone[zone_name]
+
+        item_ids = []
+        for idx, (rx1, ry1, rx2, ry2) in enumerate(
+            self._capla_geometry(sx1, sy1, sx2, sy2, orientation=orientation)
+        ):
+            item_ids.append(
+                self._canvas.create_rectangle(
+                    rx1,
+                    ry1,
+                    rx2,
+                    ry2,
+                    fill=colors[idx],
+                    outline=colors[idx]
+                )
+            )
+
+        self._ramassage_preview_by_zone[zone_name] = item_ids
+
+    def _on_ramassage_capla_click(self, zone_name: str, capla_index: int):
+        colors = self._ramassage_colors_by_zone[zone_name]
+        original = list(colors)
+        colors[capla_index] = self._toggle_kapla_color(colors[capla_index])
+
+        if self._zonepossible_id_from_colors(colors) == "-1":
+            swap_done = False
+            for offset in range(1, CAPLA_COUNT):
+                idx = (capla_index + offset) % CAPLA_COUNT
+                candidate = list(colors)
+                candidate[idx] = self._toggle_kapla_color(candidate[idx])
+                if self._zonepossible_id_from_colors(candidate) != "-1":
+                    colors[:] = candidate
+                    swap_done = True
+                    break
+
+            if not swap_done:
+                colors[:] = original
+
+        for idx, item_id in enumerate(self._active_menu_capla_items):
+            self._canvas.itemconfig(item_id, fill=colors[idx], outline=colors[idx])
+
+        self._draw_ramassage_preview(zone_name)
+        self._update_configs_from_ramassage()
+
+    def _show_ramassage_menu(self, zone_name: str):
+        self._clear_active_menu()
+
+        if zone_name not in self._ramassage_colors_by_zone:
+            self._ramassage_colors_by_zone[zone_name] = [
+                self._default_kapla_color() for _ in range(CAPLA_COUNT)
+            ]
+
+        self._update_configs_from_ramassage()
+
+        if self.app.ros_data:
+            zone_id = zone_name.split("_")[-1]
+            config_id = self._zonepossible_id_from_colors(
+                self._ramassage_colors_by_zone[zone_name]
+            )
+            self.app.ros_data.get_logger().info(
+                f"Zone ramassage {zone_id} selectionnee, ZONE_POSSIBLE={config_id}"
+            )
+
+        self._draw_ramassage_preview(zone_name)
+
+        canvas_width = self._canvas.winfo_width() or int(self._canvas["width"])
+        canvas_height = self._canvas.winfo_height() or int(self._canvas["height"])
+
+        panel_w = min(max(canvas_width * 0.62, 360), canvas_width - 40)
+        panel_h = min(max(canvas_height * 0.42, 180), canvas_height - 40)
+
+        panel_x1 = (canvas_width - panel_w) / 2
+        panel_y1 = (canvas_height - panel_h) / 2
+        panel_x2 = panel_x1 + panel_w
+        panel_y2 = panel_y1 + panel_h
+
+        overlay_id = self._canvas.create_rectangle(
+            0,
+            0,
+            canvas_width,
+            canvas_height,
+            fill="black",
+            outline="",
+            stipple="gray25"
+        )
+        panel_id = self._canvas.create_rectangle(
+            panel_x1,
+            panel_y1,
+            panel_x2,
+            panel_y2,
+            fill="#f0f0f0",
+            outline="#202020",
+            width=2
+        )
+        title_id = self._canvas.create_text(
+            (panel_x1 + panel_x2) / 2,
+            panel_y1 + 24,
+            text=f"{zone_name} - selection des kapla",
+            fill="#202020"
+        )
+
+        self._active_menu_items = [overlay_id, panel_id, title_id]
+        self._active_menu_zone = zone_name
+
+        self._canvas.tag_bind(overlay_id, "<Button-1>", lambda e: self._clear_active_menu())
+        self._canvas.tag_bind(panel_id, "<Button-1>", lambda e: self._clear_active_menu())
+        self._canvas.tag_bind(title_id, "<Button-1>", lambda e: self._clear_active_menu())
+
+        colors = self._ramassage_colors_by_zone[zone_name]
+        orientation = self._zone_orientation(zone_name)
+        capla_rect_x1 = panel_x1 + 20
+        capla_rect_y1 = panel_y1 + 45
+        capla_rect_x2 = panel_x2 - 20
+        capla_rect_y2 = panel_y2 - 20
+
+        for idx, (rx1, ry1, rx2, ry2) in enumerate(
+            self._capla_geometry(
+                capla_rect_x1,
+                capla_rect_y1,
+                capla_rect_x2,
+                capla_rect_y2,
+                orientation=orientation
+            )
+        ):
+            capla_id = self._canvas.create_rectangle(
+                rx1,
+                ry1,
+                rx2,
+                ry2,
+                fill=colors[idx],
+                outline=colors[idx]
+            )
+            self._canvas.tag_bind(
+                capla_id,
+                "<Button-1>",
+                lambda e, z=zone_name, i=idx: self._on_ramassage_capla_click(z, i)
+            )
+            self._active_menu_capla_items.append(capla_id)
+
+    def _render_table(self):
+        # L image sert de reference de taille pour les coordonnees.
+        self.body.update_idletasks()
+        available_w = self.body.winfo_width() or self.app.root.winfo_width()
+        available_h = self.body.winfo_height() or self.app.root.winfo_height()
+        legend_h = self._legend.winfo_height() or 0
+
+        target_w = int(max(200, available_w * 0.9))
+        target_h = int(max(200, (available_h - legend_h) * 0.9))
+
+        img_w, img_h = self._image_size
+        self._scale = min(target_w / img_w, target_h / img_h)
+        scaled_w = int(img_w * self._scale)
+        scaled_h = int(img_h * self._scale)
+
+        resized = self._image.resize((scaled_w, scaled_h), Image.LANCZOS)
+        self._canvas.configure(width=scaled_w, height=scaled_h)
+        self._photo = ImageTk.PhotoImage(resized)
+
+        if self._image_id is None:
+            self._image_id = self._canvas.create_image(0, 0, anchor="nw", image=self._photo)
+        else:
+            self._canvas.itemconfig(self._image_id, image=self._photo)
+        self._canvas.tag_lower(self._image_id)
+
+        if not self._ramassage_rects_by_name:
+            for name, x1, y1, x2, y2, color in self._ZONES_RAMASSAGE:
+                sx1, sy1, sx2, sy2 = self._scale_coords(x1, y1, x2, y2)
+                rect = self._canvas.create_rectangle(
+                    sx1, sy1, sx2, sy2,
+                    fill=color,
+                    outline=color,
+                    stipple="gray25"
+                )
+                self._ramassage_rects_by_name[name] = rect
+                self._canvas.tag_bind(
+                    rect, "<Button-1>", lambda e, n=name: self._show_ramassage_menu(n)
+                )
+        else:
+            for name, x1, y1, x2, y2, _ in self._ZONES_RAMASSAGE:
+                sx1, sy1, sx2, sy2 = self._scale_coords(x1, y1, x2, y2)
+                self._canvas.coords(self._ramassage_rects_by_name[name], sx1, sy1, sx2, sy2)
+
+        for zone_name in self._ramassage_colors_by_zone:
+            self._draw_ramassage_preview(zone_name)
 
     def on_show(self):
-        # Réinitialise les configs et redessine (après resize la canvas a la bonne taille)
+        # Redessine sur l image existante pour eviter les tailles fausses.
         self.app.root.update_idletasks()
-        for idx in range(NUM_ZONES):
-            self._draw_zone(idx)
+        self._render_table()
 
     def _extra_footer(self):
         self._send_btn = tk.Button(
@@ -461,6 +761,7 @@ class ChoixZones(BaseEcran):
         self._send_btn.pack(side=tk.RIGHT)
 
     def _confirmer(self):
+        self._update_configs_from_ramassage()
         data = ":".join(str(c) for c in self._configs)
         if self.app.ros_data:
             msg = String()
@@ -773,7 +1074,7 @@ class ExecutionMatch(BaseEcran):
     def _extra_footer(self):
         tk.Button(self._footer, text="Quitter", font=F_BTN_SM,
                   bg=ROUGE, fg=BTN_FG, relief=tk.FLAT, cursor="hand2",
-                  padx=14, pady=6, command=self.app.root.destroy
+                  padx=14, pady=6, command=self.app.quitter
                   ).pack(side=tk.RIGHT)
 
     def on_show(self):
@@ -880,20 +1181,53 @@ class DataDebug(BaseEcran):
     def _extra_footer(self):
         tk.Button(self._footer, text="Quitter", font=F_BTN_SM,
                   bg=ROUGE, fg=BTN_FG, relief=tk.FLAT, cursor="hand2",
-                  padx=14, pady=6, command=self.app.root.destroy
+                  padx=14, pady=6, command=self.app.quitter
                   ).pack(side=tk.RIGHT)
 
     def _dynamixel_deploy(self):
         cmd = Command("D14")
         msg = String()
         msg.data = cmd.encode()
+        print(f"Publishing Dynamixel")
         self.app.ros_data.dynamixel_publisher.publish(msg)
+        sleep(1)
+        cmd = Command("D10")
+        msg = String()
+        msg.data = cmd.encode()
+        self.app.ros_data.dynamixel_publisher.publish(msg)
+        sleep(1)
+        cmd = Command("D6")
+        msg = String()
+        msg.data = cmd.encode()
+        self.app.ros_data.dynamixel_publisher.publish(msg)
+        sleep(1)
+        cmd = Command("D15")
+        msg = String()
+        msg.data = cmd.encode()
+        self.app.ros_data.dynamixel_publisher.publish(msg)
+
     
     def _dynamixel_repli(self):
         cmd = Command("D13")
         msg = String()
         msg.data = cmd.encode()
         self.app.ros_data.dynamixel_publisher.publish(msg)
+        sleep(1)
+        cmd = Command("D9")
+        msg = String()
+        msg.data = cmd.encode()
+        self.app.ros_data.dynamixel_publisher.publish(msg)
+        sleep(1)
+        cmd = Command("D5")
+        msg = String()
+        msg.data = cmd.encode()
+        self.app.ros_data.dynamixel_publisher.publish(msg)
+        sleep(1)
+        cmd = Command("D1")
+        msg = String()
+        msg.data = cmd.encode()
+        self.app.ros_data.dynamixel_publisher.publish(msg)
+
 
     def _moteur(self):    pass
     

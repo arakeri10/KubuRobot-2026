@@ -89,7 +89,9 @@ def generate_launch_description():
         name='cmd_txt',
         parameters=[{
             "Starting": starting,
-        }]
+        }],
+        ros_arguments=['--log-level', 'debug']
+        
     )
 
     communication = Node(

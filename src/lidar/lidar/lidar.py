@@ -274,6 +274,9 @@ class Lidar(Node):
         self.publish_robot_detected()
         self.send_stop()
 
+        if self.tirette not in program_tirette:
+            self.main_time.cancel()
+
 def map_range(x, in_min, in_max, out_min, out_max):
     return (x - in_min) * (out_max - out_min) / (in_max - in_min) + out_min
 

@@ -1,0 +1,227 @@
+START;X1750;Y435;OR-180
+
+#Motor speed
+MS1
+D15
+
+#Chopper les premier kapplas
+C;X1200;Y435
+OR-180
+Y2000
+#On active la pompe droite
+PP45
+
+#Je descend bras du haut clc
+D1
+Y1000
+
+#On descend le bras droit
+D14
+#On attends que la pompe s'active
+Y1000
+#On remonte
+D13
+Y1000
+
+#Poser les kapplas dans la première zone
+C;X800;Y435
+OR-180
+Y2000
+
+#On descend bras droit
+D14
+Y1000
+#Lacher les kapplas bonnes couleurs
+PR458
+Y2000
+#On remonte
+D13
+Y1000
+
+#ON REMONTE DEVANT
+D15
+Y500
+#Callage actions
+C;X130;Y435
+OR-180
+Y2000
+#Callage en avant
+W
+#JE RECULE
+MD1
+Y500
+
+#Callage actions
+C;X400;Y435
+OR-180
+
+
+#ON REDESCEND BRAS DU DEVANT
+D1
+Y500
+
+#ON TOURNE POUR CHOPPER DERRIERE
+OR-90
+Y500
+
+#ON RECULE
+MD1
+Y100
+
+#Je choppe par DERRIERE
+MS0
+C;X400;Y264     
+OR-90
+Y1000
+MD0
+C;X400;Y280
+OR-90
+Y1000
+
+#Les pompes c chiant
+PP25
+Y1000
+#Je descend
+D6
+Y1000
+#On remonte avec les kapplas DERRIERE
+D5
+Y500
+#monter bras DEVANT
+D15
+Y200
+
+
+MS1
+#On tourne vers le mur en avant
+OR-180
+Y2000
+
+C;X300;Y280
+Y2000
+OR+90
+Y2000
+#On s'approche du mur
+W
+
+MS1
+MD1
+
+#Pompe gauche
+PP35
+Y2000
+#Baisse curseur gauche
+D8
+Y2000
+MD1
+C;X225;Y750
+Y1000
+PR35
+Y1000
+D9
+Y1000
+
+
+#On tourne pour mettre les kapplas sur la calib 7
+OR+1
+Y1000
+C;X300;Y750
+Y1000
+D6
+Y500
+#zone 7
+PR27 
+Y1000
+D5
+Y1000
+
+#ON VIRE LA FLEMME blc des arucos
+C;X500;Y750
+Y2000
+OR-90
+Y1000
+PR25
+#Repasse en avant
+MD0
+C;X500;Y1100
+Y2000
+OR-1
+Y1000
+MD1
+Y500
+
+C;X370;Y1100
+Y2000
+#POMMMPE
+PP25
+Y2000
+#Descend arrière
+D6
+Y2000
+#Remonte arrière
+D5
+Y2000
+
+#manoeuve pompe avant
+D1
+Y2000
+N400
+
+C;X500;Y1150
+Y2000
+OR-1
+Y1000
+
+#MACHINE DE MERDE JAIME PAS LES POMPES AVANT
+D2
+Y1000
+PP15
+Y2000
+C;X575;Y1150
+Y2000
+N750
+Y2000
+D1
+Y2000
+D2
+Y2000
+N700
+Y2000
+
+#MID
+C;X800;Y1150
+Y2000
+OR+90
+Y1000
+
+#Baisse derriere
+D6
+Y2000
+PR256
+D5
+Y2000
+
+C;X800;Y950
+Y2000
+D1
+Y2000
+PR155
+Y2000
+D2
+Y2000
+MD1
+Y500
+C;X800;Y1150
+Y2000
+
+OR+180
+Y2000
+MD0
+
+C;X500;Y1150
+Y2000
+OR+90
+Y1000
+C;X500;Y375
+Y2000
+OR+1

@@ -1,77 +1,48 @@
-START;X1890;Y425;OR-180
-#Zone de départ : X = 1890 Y = 425 OR = -180
-# Match classique Jaune
-MS1
-# Arrivé à la première Zone
-C;X1200;Y420
-OR-179
-U
-PP41
-Y100
-PP42
-Y100
-PP43
-Y100
-PP44
-Y500
-D11
-Y1500
-D10
-Y800
-U
-C;X800;Y420
-U
-D12
-Y500
-PR41
-Y100
-PR42
-Y100
-PR43
-Y100
-PR44
+START;X1740;Y315;OR-180
+#Zone de départ : X = 1888 Y = 2818 OR = 180
+# Programme de Pousse Pousse jaune
+# Arrivée devant Zone 1
+C;X1400;Y315
+MS0
 Y1000
-D10
-Y500
-U
-# Arrivé à la deuxièmé Zone
-C;X430;Y435
-U
-PP41
-Y100
-PP42
-Y100
-PP43
-Y100
-PP44
-D11
-Y1500
-D10
-Y800
-U
+# Pousser Zone 1
+C;X1020;Y315
+MD1
+C;X1500;Y315
+MD0
+MS2
+OR-135
+# Déplacement vers Zone 2
+C;X1000;Y600
+OR+0
+MD1
+# Calibrage vers la Zone 2
+C;X220;Y600
+MD0
 OR-90
-C;X430;Y725
+MS0
+Y1000
+# Pousser Zone 2
+C;X220;Y1225
+MD1
+C;X220;Y800
+MD0
+MS2
+# Orientation et déplacement vers Zone 3
+OR+20
+C;X800;Y700
 OR-90
-U
-D12
-Y1000
-PR41
-Y100
-PR42
-Y100
-PR43
-Y100
-PR44
-Y1000
-D10
-Y500
-U
-C;X430;Y1000
-Y55000
-# Retour à la zone de départ
-OR-45
-C;X1400;Y400
-OR-0
-C;X1750;Y220
-OR-0
-FIN
+MS0
+# Calibrage vers la Zone 3
+C;X800;Y1250
+MD1
+# Pousser Zone 3
+C;X800;Y1100
+MD0
+MS0
+OR+135
+C;X390;Y400
+OR+0
+MD1
+C;X200;Y400
+MD0

@@ -87,7 +87,7 @@ class cmd_txt(Node):
         self.current_command = None
         self.last_sended_command = None
 
-        self.time_back_to_zone = 13
+        self.time_back_to_zone = 7
 
         self.temporaire = -1
 
@@ -141,6 +141,7 @@ class cmd_txt(Node):
                     if command.startswith("PR") and command[-2] == "5":
                         if len(command) > 4:
                             ZONE_GET.append(int(command[-1]))
+                            self.get_logger().info(f"Zone à libérer ajoutée: {ZONE_GET[-1]}")
                     if command.startswith("PP") and command[-2] == "5":
                         for i in range(1, 4):
                             self.command_list.append(Command(f"PP{command[2]}{i}"))
@@ -245,8 +246,8 @@ class cmd_txt(Node):
         if zone_data.data != self.zone_data_received:
             self.zone_data_received = zone_data.data
             zone = self.zone_data_received.split(":")
-            for i, data in enumerate(zone[:-4]):
-                self.zone_color[i] = ZONE_POSSIBLE[f"{data}"]
+            for i, data in enumerate(zone):
+                self.zone_color[len(self.zone_color)-1-i] = ZONE_POSSIBLE[f"{data}"]
             self.get_logger().info(f"Données de la zone mises à jour: {self.zone_color}")
     
     def handle_recalage_request(self, msg: String):
@@ -450,9 +451,32 @@ class cmd_txt(Node):
         return self.time == self.time_back_to_zone
 
     def back_to_zone(self):
-        # TODO programme de retour en zone
+        
+        self.command_list.clear()
+
+        self.command_list.append(Command("MS2"))
+
+        if self.color == 1:
+            self.get_logger().info("Retour en zone Couleur Bleue")
+            self.command_list.append(Command("C;X500;Y2450"))
+            self.command_list.append(Command("C;X1850;Y2750"))
+        elif self.color == 2:
+            self.get_logger().info("Retour en zone Couleur Jaune")
+            self.command_list.append(Command("C;X500;Y450"))
+            self.command_list.append(Command("C;X1850;Y250"))
+        
+        self.command_list.append(Command("OR+0"))
+
+        self.command_list.append(Command("FIN"))
+
+        self.current_command = self.command_list[0]
+        self.last_sended_command = None
+
+    def back_to_zone1(self):
+
         pass
-    
+
+
     def match_loop(self):
         # self.handle_lidar_obstacle()
         self.next_command()

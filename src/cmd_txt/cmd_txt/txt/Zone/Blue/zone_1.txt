@@ -1,83 +1,48 @@
-START;X1700;Y2565;OR-180
-#Zone de départ : X = 1700 Y = 435 OR = -180
-# Match classique Jaune
-N250
-D1
-Y200
-N750
-Y200
-D2
-
-#debut 
-
-
-C;X1000;Y2500
-C;X500;Y2000
-C;X467;Y1090
-OR+90
-#arrivé a la premiere zone
-PP351
-Y200
-D10
-Y670
-D9
-#pris la premiere zone
-
-C;X467;Y1150
-OR+0
-C;X620;Y1150
-OR+0
-PP154
-D1
-Y670
-D2
-
-#prise de la deuxieme zone
-
-C;X447;Y1700
-OR-90
-C;X430;y1890
-OR-90
-
-#arrivé a la zone 3
-
-PP452
-D14
+START;X1740;Y2685;OR-180
+#Zone de départ : X = 1888 Y = 2818 OR = 180
+# Programme de Pousse Pousse jaune
+# Arrivée devant Zone 1
+C;X1400;Y2685
+MS0
 Y1000
-D13
-Y800
-#prise de la troisieme zone
-
-
+# Pousser Zone 1
+C;X1020;Y2685
+MD1
+C;X1500;Y2685
+MD0
+MS2
+OR+135
+# Déplacement vers Zone 2
+C;X1000;Y2400
+OR-0
+MD1
+# Calibrage vers la Zone 2
+C;X220;Y2400
 MD0
 OR+90
+MS0
+Y1000
+# Pousser Zone 2
+C;X220;Y1675
 MD1
-C;X405;y2607
-#MD0
+C;X220;Y2200
+MD0
+MS2
+# Orientation et déplacement vers Zone 3
+OR-20
+C;X800;Y2300
 OR+90
-
-PP253
-D6
-
-Y670
-D5
-#prise de la 4eme zone
-
-OR+180
-
-C;X1000;y2550
-C;X1300;y2550
-
-C;X1700;y2620
-OR+180
-FIN
-
-
-
-
-
-
-
-
-
-# code de ouf pour prendre tout by Jujux 🦶 artipic
+MS0
+# Calibrage vers la Zone 3
+C;X800;Y1750
+MD1
+# Pousser Zone 3
+C;X800;Y1800
+MD0
+MS0
+OR-135
+C;X390;Y2500
+OR-0
+MD1
+C;X200;Y2500
+MD0

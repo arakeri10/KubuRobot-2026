@@ -1,9 +1,12 @@
-START;X1670;Y425;OR-180
+START;X1740;Y425;OR-180
+#67 plus un capla 5 en fait non on met deux caplas verticalement dans la zone derriere
+
+
 #Zone de départ : X = 1670 Y = 425 OR = -180
 # Match masterclass Jaune sans camera chill guy
 
 #on va se calemer sur la vitesse
-MS1 
+MS0
 
 
 # Arrivé à la première Zone
@@ -16,19 +19,41 @@ Y200
 OR+180
 
 #tkt pompe puis descend le bras droit puis attend que ca succ, puis remonte
-PP451
+PP45
 D14
 Y1000
 D13
 
 
+C;X800;Y429
+
+Y200
+
+OR+180
+
+D14
+Y670
+PR458
+Y670
+D13
+
+D15
+#recalage
+C;X140;Y429
+W
+MD1
+
+
+
+
 #aller en deuxieme zone
 C;X400;Y500
+D0
 OR-90
 
 # on marche arriere bip bip bip comme la bm
-MD1
-C;X385;Y354
+#MD1
+C;X400;Y354
 # arrivé a la deuxieme zone
 #petit delay # chill guy
 Y200
@@ -41,9 +66,9 @@ OR-90
 #prise de la deuxieme zone
 PP25
 D6
-Y670
+Y1000
 D5
-Y670
+Y1000
 
 # on reavence
 
@@ -59,46 +84,74 @@ Y500
 
 C;X250;Y220
 OR+90
-D12
-PP45
+PP35
+D8
+MD1
+
 Y200
 C;X250;Y680
-PR45
-D13
+PR35
+D9
 OR+90
-U
-Y1000
-U
+
 
 #fin du curseur
 
 #degagement du curseur
 C;X250;Y900
 OR+0
-N260
+#N260
+#D15
+MD0
+
+
+#zone devant le grenier
+C;X1090;Y720
+OR+0
+
+D6
+Y1000
+PR25
+Y1000
+D5
+Y1000
+
+
+C;X1250;Y450
+C;X500;Y450
+C;X250;Y250
+OR+0
 D15
 
+
+
+
+
 #grenier
-C;X1440;Y775
-PP154
-D1
-Y1000
+#C;X1450;Y775
+
+#PP15
+#D1
+#Y1000
 # dyna sur le h
-D15 
+#D15 
 
 
 #on recule juste assez
-C;X1240;Y775
+#C;X1240;Y775
 
 #vers le bleu
-OR-90
+#OR-90
 
-C;X1240;Y1075
-OR+0
-C;X1440;Y1075
+#C;X1240;Y1075
+#OR+0
+#C;X1450;Y1075
 
 #on pose
-N400
-D1
+#N400
+#D1
+#Y1000
+#PR15
 
-FIN
+#Y1000
+#D15

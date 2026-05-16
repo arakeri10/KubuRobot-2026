@@ -1,4 +1,5 @@
 #!/bin/bash
+cp  "/home/eceborg/cdr2026_ws/launch/launch.log" "/home/eceborg/cdr2026_ws/launch/previous/log_$(date +%Y-%m-%d_%H-%M-%S).log"
 
 pkill -f "/usr/bin/python3 /home/eceborg/cdr2026_ws/install/ihm/lib/ihm/ihm"
 pkill -f "/usr/bin/python3 /home/eceborg/cdr2026_ws/install/communication/lib/communication/communication"

@@ -1,0 +1,243 @@
+[INFO] [launch]: All log files can be found below /home/eceborg/.ros/log/2026-05-15-10-14-08-919500-cdr2026-5702
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [sllidar_node-1]: process started with pid [5707]
+[INFO] [lidar-2]: process started with pid [5708]
+[INFO] [ihm-3]: process started with pid [5709]
+[INFO] [communication-4]: process started with pid [5710]
+[INFO] [timer-5]: process started with pid [5711]
+[INFO] [read_write_node-6]: process started with pid [5712]
+[INFO] [cmd_txt-7]: process started with pid [5713]
+[read_write_node-6] [INFO] [1778832849.104498900] [read_write_node]: Succeeded to open the port.
+[read_write_node-6] [INFO] [1778832849.110513140] [read_write_node]: Succeeded to set the baudrate.
+[read_write_node-6] [INFO] [1778832849.204132085] [dynamixel_sdk_examples]: Run read write node
+[sllidar_node-1] [INFO] [1778832849.439590270] [sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[sllidar_node-1] [INFO] [1778832849.563336788] [sllidar_node]: SLLidar S/N: 66EAED93C0EA98C6A5E698F2F3344666
+[sllidar_node-1] [INFO] [1778832849.563432844] [sllidar_node]: Firmware Ver: 1.32
+[sllidar_node-1] [INFO] [1778832849.563449122] [sllidar_node]: Hardware Rev: 6
+[sllidar_node-1] [INFO] [1778832849.569051937] [sllidar_node]: SLLidar health status : 0
+[sllidar_node-1] [INFO] [1778832849.569136622] [sllidar_node]: SLLidar health status : OK.
+[communication-4] [INFO] [1778832849.844461955] [communication]: Communication node has been started.
+[sllidar_node-1] [INFO] [1778832850.007290955] [sllidar_node]: current scan mode: Standard, sample rate: 4 Khz, max_distance: 16.0 m, scan frequency:10.0 Hz, 
+[timer-5] [INFO] [1778832850.260526455] [timer]: Initialisation de timer_node
+[lidar-2] [INFO] [1778832850.302438992] [lidar]: Initialisation de lidar_node
+[lidar-2] [INFO] [1778832850.356649677] [lidar]: lidar_node initialisé avec succès
+[cmd_txt-7] [INFO] [1778832850.598824566] [cmd_txt]: Initialisation de cmd_txt
+[cmd_txt-7] [INFO] [1778832850.794024954] [cmd_txt]: cmd_txt initialisé et prêt à recevoir des commandes
+[ihm-3] [INFO] [1778832850.926179195] [ihm]: Zone de démarage du robot : -1
+[ihm-3] [INFO] [1778832851.048086250] [ihm]: Zone de départ selectionnée : 
+[communication-4] [INFO] [1778832851.860339546] [communication]: Connected to /dev/STM32Action for ACTION
+[communication-4] [INFO] [1778832851.868796324] [communication]: Sending initialization command : [50010000000000000000000000] to ACTION
+[communication-4] [INFO] [1778832851.870874639] [communication]: Initialization command sent to ACTION
+[communication-4] [INFO] [1778832853.880384860] [communication]: Connected to /dev/STM32Moteur for MOTOR
+[communication-4] [INFO] [1778832853.880939582] [communication]: Sending initialization command : [50010000000000000000000000] to MOTOR
+[communication-4] [INFO] [1778832853.886671693] [communication]: Initialization command sent to MOTOR
+[communication-4] [INFO] [1778832853.983826452] [communication]: Loaded Dynamixel commands: [(0, [10, 11], [730, 283]), (1, [10, 11], [512, 499]), (2, [10, 11], [180, 830]), (3, [10, 11], [802, 210]), (4, [20, 21], [489, 531]), (5, [20, 21], [239, 782]), (6, [20, 21], [528, 491]), (7, [30, 31], [480, 544]), (8, [30, 31], [391, 629]), (9, [30, 31], [262, 756]), (10, [30, 31], [528, 491]), (11, [40, 41], [484, 535]), (12, [40, 41], [389, 627]), (13, [40, 41], [247, 773]), (14, [40, 41], [528, 491]), (15, [10, 11], [293, 720])]
+[communication-4] [INFO] [1778832854.391077878] [communication]: Loaded PID parameters: {'distance': (10.0, 0.0, 500.0), 'angle': (11.0, 0.0, 750.0)}
+[communication-4] [INFO] [1778832854.396551637] [communication]: Communication node initialized and ready to receive commands
+[communication-4] [INFO] [1778832854.407810415] [communication]: Received from ACTION: len(data)=28 |data='[50010000000000000000000001]'|
+[communication-4] [INFO] [1778832854.412705545] [communication]: Link test received from ACTION.
+[communication-4] [INFO] [1778832854.416560026] [communication]: Links status: {<ComType.ACTION: 3>: True, <ComType.MOTOR: 1>: False}
+[communication-4] [INFO] [1778832854.422871248] [communication]: Received from MOTOR: len(data)=28 |data='[50010000000000000000000001]'|
+[communication-4] [INFO] [1778832854.426371934] [communication]: Link test received from MOTOR.
+[communication-4] [INFO] [1778832854.430277415] [communication]: Links status: {<ComType.ACTION: 3>: True, <ComType.MOTOR: 1>: True}
+[communication-4] [INFO] [1778832854.443855637] [communication]: Sent to MOTOR: [10602000a00000001f40000000]
+[communication-4] [INFO] [1778832854.501473767] [communication]: Received from MOTOR: len(data)=28 |data='[10602000a00000001f40000001]'|
+[communication-4] [INFO] [1778832854.506565508] [communication]: Sent to MOTOR: [10603000b00000002ee0000000]
+[communication-4] [INFO] [1778832854.543772804] [communication]: Received from MOTOR: len(data)=28 |data='[10603000b00000002ee0000001]'|
+[ihm-3] [INFO] [1778832854.761742396] [ihm]: Zone ramassage 1 selectionnee, ZONE_POSSIBLE=-1
+[ihm-3] [INFO] [1778832858.258535950] [ihm]: Zone ramassage 1 selectionnee, ZONE_POSSIBLE=-1
+[ihm-3] [INFO] [1778832859.720756430] [ihm]: Zone ramassage 1 selectionnee, ZONE_POSSIBLE=-1
+[ihm-3] [INFO] [1778832861.408588244] [ihm]: Zone ramassage 1 selectionnee, ZONE_POSSIBLE=-1
+[ihm-3] [INFO] [1778832861.959247133] [ihm]: Zone ramassage 1 remplie, ZONE_POSSIBLE=5
+[ihm-3] [INFO] [1778832865.821773816] [ihm]: Zone ramassage 2 selectionnee, ZONE_POSSIBLE=-1
+[ihm-3] [INFO] [1778832866.475120815] [ihm]: Zone ramassage 2 remplie, ZONE_POSSIBLE=3
+[ihm-3] [INFO] [1778832868.974110888] [ihm]: Zone ramassage 3 selectionnee, ZONE_POSSIBLE=-1
+[ihm-3] [INFO] [1778832869.462281036] [ihm]: Zone ramassage 3 remplie, ZONE_POSSIBLE=0
+[cmd_txt-7] [INFO] [1778832871.880461460] [cmd_txt]: Données de la zone mises à jour: [[3, 3, 3, 3], [3, 3, 3, 3], [3, 3, 3, 3], [3, 3, 3, 3], [3, 3, 3, 3], [3, 3, 3, 3], [3, 3, 3, 3], [1, 1, 2, 2], [2, 2, 1, 1], [1, 2, 2, 1]]
+[cmd_txt-7] [INFO] [1778832872.656567349] [cmd_txt]: New color: 2
+[cmd_txt-7] [INFO] [1778832875.080010032] [cmd_txt]: Zone de départ selectionnée : 1
+[cmd_txt-7] [INFO] [1778832876.405741587] [cmd_txt]: Position mise à jour: (0.0, 0.0, 0.0)
+[communication-4] [INFO] [1778832876.413362587] [communication]: boup Commande moteur update position envoyée: x=0 y=0 theta=0
+[communication-4] [INFO] [1778832876.415049254] [communication]: Sent to MOTOR: [10810000000000000000000000]
+[lidar-2] [INFO] [1778832876.416388772] [lidar]: recive data
+[cmd_txt-7] [INFO] [1778832876.419565624] [cmd_txt]: Zone de départ selectionnée : 1
+[cmd_txt-7] [INFO] [1778832876.431393587] [cmd_txt]: Chargement des commandes depuis zone_1
+[communication-4] [INFO] [1778832876.441569920] [communication]: Received from MOTOR: len(data)=28 |data='[10810000000000000000000001]'|
+[cmd_txt-7] [WARN] [1778832876.446532458] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.455605920] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.464360161] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.471456809] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.483476958] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.493589698] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.505363883] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.520114883] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.521161402] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.526553735] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.527330235] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.527938032] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.528597402] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.529178957] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.530179420] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.530964809] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.531742124] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.538103087] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.547053495] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.548049698] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.548904254] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [INFO] [1778832876.555814494] [cmd_txt]: Zone à libérer ajoutée: 8
+[cmd_txt-7] [WARN] [1778832876.563777624] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.570810476] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.576792550] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.579426624] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.580013198] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.581203680] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.581835439] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.583847532] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.585441254] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.586095513] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.586715457] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.588551957] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.589295791] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.589853309] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.590454161] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.591162291] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.595407939] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.596126069] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.596894309] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.600091402] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.603146476] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.604456939] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.606779754] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.608477532] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.609066643] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.610147809] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.611252161] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.611866846] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.612446420] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.613353457] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.613994531] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.614651846] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.618532902] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.619540161] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.620132143] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.625620031] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.626454346] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.627047976] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.627593587] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.630518772] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.635165031] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.641644143] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.642477754] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.643095754] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.644044643] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.644760254] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.645319661] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.646519735] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.655673735] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.663363272] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.668262976] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.668964365] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.669510717] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.670053031] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.671913124] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.672537624] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.673115161] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.673681439] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.674206272] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.676108920] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.678318031] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.678917902] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.681554106] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.685819513] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.689945143] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.692630920] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.694240457] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.695116735] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.699688957] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.700405550] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.700938457] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.704324809] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.707007476] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.709923809] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [WARN] [1778832876.711974939] [cmd_txt]: Ligne videe ou commentée ignorée
+[cmd_txt-7] [ERROR] [1778832876.712924291] [cmd_txt]: Aucune zone à libérer trouvée pour la commande de release
+[cmd_txt-7] [ERROR] [1778832876.715470754] [cmd_txt]: Aucune zone à libérer trouvée pour la commande de release
+[cmd_txt-7] [INFO] [1778832876.719501606] [cmd_txt]: 77 commandes chargées depuis /home/eceborg/cdr2026_ws/src/cmd_txt/cmd_txt/txt/Zone/Yellow/zone_1.txt
+[cmd_txt-7] [INFO] [1778832876.720488568] [cmd_txt]: Instruction 1: ComType=ComType.ALL, Type=Type.START, SubType=SubType.NONE, ValueA=1740, SignedA=False, ValueB=425, SignedB=False, ValueC=180, SignedC=True, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.723019457] [cmd_txt]: Instruction 2: ComType=ComType.MOTOR, Type=Type.MOTOR, SubType=SubType.MOTOR_SPEED, ValueA=0, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.724001865] [cmd_txt]: Instruction 3: ComType=ComType.MOTOR, Type=Type.MOVE, SubType=SubType.COORDINATE_MOVE, ValueA=1200, SignedA=False, ValueB=429, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.725777568] [cmd_txt]: Instruction 4: ComType=ComType.ALL, Type=Type.DELAY, SubType=SubType.NONE, ValueA=200, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.727243457] [cmd_txt]: Instruction 5: ComType=ComType.MOTOR, Type=Type.MOVE, SubType=SubType.ORIENTATION_MOVE, ValueA=180, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.727775161] [cmd_txt]: Instruction 6: ComType=ComType.ACTION, Type=Type.PUMP, SubType=SubType.RIGHT, ValueA=5, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.729808365] [cmd_txt]: Instruction 7: ComType=ComType.DYNAMIXEL, Type=Type.ROUTINE, SubType=SubType.NONE, ValueA=14, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.733114161] [cmd_txt]: Instruction 8: ComType=ComType.ALL, Type=Type.DELAY, SubType=SubType.NONE, ValueA=1000, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.735892550] [cmd_txt]: Instruction 9: ComType=ComType.DYNAMIXEL, Type=Type.ROUTINE, SubType=SubType.NONE, ValueA=13, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.736429439] [cmd_txt]: Instruction 10: ComType=ComType.MOTOR, Type=Type.MOVE, SubType=SubType.COORDINATE_MOVE, ValueA=800, SignedA=False, ValueB=429, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.736880402] [cmd_txt]: Instruction 11: ComType=ComType.ALL, Type=Type.DELAY, SubType=SubType.NONE, ValueA=200, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.738902383] [cmd_txt]: Instruction 12: ComType=ComType.MOTOR, Type=Type.MOVE, SubType=SubType.ORIENTATION_MOVE, ValueA=180, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.740893605] [cmd_txt]: Instruction 13: ComType=ComType.DYNAMIXEL, Type=Type.ROUTINE, SubType=SubType.NONE, ValueA=14, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.741412439] [cmd_txt]: Instruction 14: ComType=ComType.ALL, Type=Type.DELAY, SubType=SubType.NONE, ValueA=670, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.741922254] [cmd_txt]: Instruction 15: ComType=ComType.ACTION, Type=Type.RELEASE, SubType=SubType.RIGHT, ValueA=1, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.743684587] [cmd_txt]: Instruction 16: ComType=ComType.ACTION, Type=Type.RELEASE, SubType=SubType.RIGHT, ValueA=4, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.744329365] [cmd_txt]: Instruction 17: ComType=ComType.ALL, Type=Type.DELAY, SubType=SubType.NONE, ValueA=670, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.744960717] [cmd_txt]: Instruction 18: ComType=ComType.DYNAMIXEL, Type=Type.ROUTINE, SubType=SubType.NONE, ValueA=13, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.746805605] [cmd_txt]: Instruction 19: ComType=ComType.DYNAMIXEL, Type=Type.ROUTINE, SubType=SubType.NONE, ValueA=15, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.747401068] [cmd_txt]: Instruction 20: ComType=ComType.MOTOR, Type=Type.MOVE, SubType=SubType.COORDINATE_MOVE, ValueA=120, SignedA=False, ValueB=429, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.747919328] [cmd_txt]: Instruction 21: ComType=ComType.MOTOR, Type=Type.MOTOR, SubType=SubType.RECALAGE, ValueA=0, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.748418180] [cmd_txt]: Instruction 22: ComType=ComType.MOTOR, Type=Type.MOTOR, SubType=SubType.MOTOR_DIRECTION, ValueA=1, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.748932587] [cmd_txt]: Instruction 23: ComType=ComType.MOTOR, Type=Type.MOVE, SubType=SubType.COORDINATE_MOVE, ValueA=400, SignedA=False, ValueB=500, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.751775105] [cmd_txt]: Instruction 24: ComType=ComType.DYNAMIXEL, Type=Type.ROUTINE, SubType=SubType.NONE, ValueA=0, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.753041976] [cmd_txt]: Instruction 25: ComType=ComType.MOTOR, Type=Type.MOVE, SubType=SubType.ORIENTATION_MOVE, ValueA=90, SignedA=True, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.753856957] [cmd_txt]: Instruction 26: ComType=ComType.MOTOR, Type=Type.MOVE, SubType=SubType.COORDINATE_MOVE, ValueA=400, SignedA=False, ValueB=354, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.761915457] [cmd_txt]: Instruction 27: ComType=ComType.ALL, Type=Type.DELAY, SubType=SubType.NONE, ValueA=200, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.764846568] [cmd_txt]: Instruction 28: ComType=ComType.MOTOR, Type=Type.MOVE, SubType=SubType.ORIENTATION_MOVE, ValueA=90, SignedA=True, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.767703994] [cmd_txt]: Instruction 29: ComType=ComType.ACTION, Type=Type.PUMP, SubType=SubType.REAR, ValueA=5, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.770840791] [cmd_txt]: Instruction 30: ComType=ComType.DYNAMIXEL, Type=Type.ROUTINE, SubType=SubType.NONE, ValueA=6, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.771570013] [cmd_txt]: Instruction 31: ComType=ComType.ALL, Type=Type.DELAY, SubType=SubType.NONE, ValueA=1000, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.772058143] [cmd_txt]: Instruction 32: ComType=ComType.DYNAMIXEL, Type=Type.ROUTINE, SubType=SubType.NONE, ValueA=5, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.774110328] [cmd_txt]: Instruction 33: ComType=ComType.ALL, Type=Type.DELAY, SubType=SubType.NONE, ValueA=1000, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.775115494] [cmd_txt]: Instruction 34: ComType=ComType.MOTOR, Type=Type.MOVE, SubType=SubType.ORIENTATION_MOVE, ValueA=180, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.778793939] [cmd_txt]: Instruction 35: ComType=ComType.MOTOR, Type=Type.MOTOR, SubType=SubType.MOTOR_DIRECTION, ValueA=0, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.780394494] [cmd_txt]: Instruction 36: ComType=ComType.ALL, Type=Type.DELAY, SubType=SubType.NONE, ValueA=200, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.780925087] [cmd_txt]: Instruction 37: ComType=ComType.MOTOR, Type=Type.MOVE, SubType=SubType.COORDINATE_MOVE, ValueA=250, SignedA=False, ValueB=220, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.783846346] [cmd_txt]: Instruction 38: ComType=ComType.MOTOR, Type=Type.UNLOCK_WHEELS, SubType=SubType.NONE, ValueA=0, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.787502513] [cmd_txt]: Instruction 39: ComType=ComType.ALL, Type=Type.DELAY, SubType=SubType.NONE, ValueA=500, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.788067198] [cmd_txt]: Instruction 40: ComType=ComType.DYNAMIXEL, Type=Type.ROUTINE, SubType=SubType.NONE, ValueA=15, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.791006254] [cmd_txt]: Instruction 41: ComType=ComType.MOTOR, Type=Type.MOVE, SubType=SubType.ORIENTATION_MOVE, ValueA=90, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.791649920] [cmd_txt]: Instruction 42: ComType=ComType.ALL, Type=Type.DELAY, SubType=SubType.NONE, ValueA=500, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.792384235] [cmd_txt]: Instruction 43: ComType=ComType.MOTOR, Type=Type.MOVE, SubType=SubType.COORDINATE_MOVE, ValueA=230, SignedA=False, ValueB=120, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.794931217] [cmd_txt]: Instruction 44: ComType=ComType.MOTOR, Type=Type.MOVE, SubType=SubType.ORIENTATION_MOVE, ValueA=90, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.795919994] [cmd_txt]: Instruction 45: ComType=ComType.ALL, Type=Type.DELAY, SubType=SubType.NONE, ValueA=500, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.796421476] [cmd_txt]: Instruction 46: ComType=ComType.MOTOR, Type=Type.MOTOR, SubType=SubType.RECALAGE, ValueA=0, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.796870013] [cmd_txt]: Instruction 47: ComType=ComType.MOTOR, Type=Type.MOTOR, SubType=SubType.MOTOR_DIRECTION, ValueA=1, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.798491550] [cmd_txt]: Instruction 48: ComType=ComType.ALL, Type=Type.DELAY, SubType=SubType.NONE, ValueA=500, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.799462365] [cmd_txt]: Instruction 49: ComType=ComType.MOTOR, Type=Type.MOVE, SubType=SubType.COORDINATE_MOVE, ValueA=230, SignedA=False, ValueB=220, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.800026087] [cmd_txt]: Instruction 50: ComType=ComType.DYNAMIXEL, Type=Type.ROUTINE, SubType=SubType.NONE, ValueA=0, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.803899031] [cmd_txt]: Instruction 51: ComType=ComType.ALL, Type=Type.DELAY, SubType=SubType.NONE, ValueA=1000, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.809961439] [cmd_txt]: Instruction 52: ComType=ComType.MOTOR, Type=Type.MOVE, SubType=SubType.ORIENTATION_MOVE, ValueA=90, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.817183902] [cmd_txt]: Instruction 53: ComType=ComType.ACTION, Type=Type.PUMP, SubType=SubType.LEFT, ValueA=5, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.821270957] [cmd_txt]: Instruction 54: ComType=ComType.DYNAMIXEL, Type=Type.ROUTINE, SubType=SubType.NONE, ValueA=8, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.821812309] [cmd_txt]: Instruction 55: ComType=ComType.ALL, Type=Type.DELAY, SubType=SubType.NONE, ValueA=200, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.822364494] [cmd_txt]: Instruction 56: ComType=ComType.MOTOR, Type=Type.MOVE, SubType=SubType.COORDINATE_MOVE, ValueA=230, SignedA=False, ValueB=680, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.826078013] [cmd_txt]: Instruction 57: ComType=ComType.ACTION, Type=Type.RELEASE, SubType=SubType.LEFT, ValueA=5, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.826670494] [cmd_txt]: Instruction 58: ComType=ComType.DYNAMIXEL, Type=Type.ROUTINE, SubType=SubType.NONE, ValueA=9, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.827128494] [cmd_txt]: Instruction 59: ComType=ComType.MOTOR, Type=Type.MOVE, SubType=SubType.ORIENTATION_MOVE, ValueA=90, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.827658550] [cmd_txt]: Instruction 60: ComType=ComType.MOTOR, Type=Type.MOVE, SubType=SubType.COORDINATE_MOVE, ValueA=230, SignedA=False, ValueB=900, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.828153050] [cmd_txt]: Instruction 61: ComType=ComType.MOTOR, Type=Type.MOVE, SubType=SubType.ORIENTATION_MOVE, ValueA=0, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.829952735] [cmd_txt]: Instruction 62: ComType=ComType.ACTION, Type=Type.NEMA, SubType=SubType.NONE, ValueA=260, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.831626383] [cmd_txt]: Instruction 63: ComType=ComType.MOTOR, Type=Type.MOTOR, SubType=SubType.MOTOR_DIRECTION, ValueA=0, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.832334976] [cmd_txt]: Instruction 64: ComType=ComType.MOTOR, Type=Type.MOVE, SubType=SubType.COORDINATE_MOVE, ValueA=1090, SignedA=False, ValueB=720, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.832928050] [cmd_txt]: Instruction 65: ComType=ComType.DYNAMIXEL, Type=Type.ROUTINE, SubType=SubType.NONE, ValueA=6, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.836596013] [cmd_txt]: Instruction 66: ComType=ComType.ALL, Type=Type.DELAY, SubType=SubType.NONE, ValueA=1000, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.837189254] [cmd_txt]: Instruction 67: ComType=ComType.ACTION, Type=Type.RELEASE, SubType=SubType.REAR, ValueA=5, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.837760198] [cmd_txt]: Instruction 68: ComType=ComType.ALL, Type=Type.DELAY, SubType=SubType.NONE, ValueA=2000, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.839910124] [cmd_txt]: Instruction 69: ComType=ComType.DYNAMIXEL, Type=Type.ROUTINE, SubType=SubType.NONE, ValueA=5, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.843824291] [cmd_txt]: Instruction 70: ComType=ComType.ALL, Type=Type.DELAY, SubType=SubType.NONE, ValueA=1000, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.844551420] [cmd_txt]: Instruction 71: ComType=ComType.MOTOR, Type=Type.MOVE, SubType=SubType.COORDINATE_MOVE, ValueA=1250, SignedA=False, ValueB=450, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.845306865] [cmd_txt]: Instruction 72: ComType=ComType.MOTOR, Type=Type.MOVE, SubType=SubType.COORDINATE_MOVE, ValueA=500, SignedA=False, ValueB=450, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.845904031] [cmd_txt]: Instruction 73: ComType=ComType.MOTOR, Type=Type.MOVE, SubType=SubType.COORDINATE_MOVE, ValueA=250, SignedA=False, ValueB=250, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.848875735] [cmd_txt]: Instruction 74: ComType=ComType.MOTOR, Type=Type.MOVE, SubType=SubType.ORIENTATION_MOVE, ValueA=0, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.849538661] [cmd_txt]: Instruction 75: ComType=ComType.ACTION, Type=Type.RELEASE, SubType=SubType.RIGHT, ValueA=3, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.850719680] [cmd_txt]: Instruction 76: ComType=ComType.ACTION, Type=Type.RELEASE, SubType=SubType.RIGHT, ValueA=2, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[cmd_txt-7] [INFO] [1778832876.854633587] [cmd_txt]: Instruction 77: ComType=ComType.MOTOR, Type=Type.MOTOR, SubType=SubType.MOTOR_SPEED, ValueA=2, SignedA=False, ValueB=0, SignedB=False, ValueC=0, SignedC=False, ValueD=0, SignedD=False, isDone=Doned.TODO
+[INFO] [ihm-3]: process has finished cleanly [pid 5709]

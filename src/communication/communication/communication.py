@@ -381,13 +381,6 @@ class Communication(Node):
 
         for ser in PORT_NAME.keys():
             self.read_serial(ser)
-        
-        # if self.time > 0 and self.time % 10 == 0 and not self.send_test_once:
-        #     self.write_serial(ComType.ALL, f"{Command("L").encode()}")
-        #     self.get_logger().info("Envoi d'un test de lien à tous les microcontrôleurs")
-        #     self.send_test_once = True
-        # elif self.time % 10 != 0:
-        #     self.send_test_once = False
 
 def is_link_test(data: str) -> bool:
     return data.startswith(f"[{Command("L").encode()[0:5]}")

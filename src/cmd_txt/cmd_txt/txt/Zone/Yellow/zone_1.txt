@@ -119,6 +119,10 @@ Y1000
 
 C;X1250;Y450
 C;X500;Y450
+
+#evite de shooter la premiere zone
+C;X300;Y450
+
 C;X250;Y250
 OR+0
 D15

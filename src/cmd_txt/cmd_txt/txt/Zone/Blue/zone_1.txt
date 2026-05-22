@@ -1,48 +1,23 @@
-START;X1740;Y2685;OR-180
-#Zone de départ : X = 1888 Y = 2818 OR = 180
-# Programme de Pousse Pousse jaune
-# Arrivée devant Zone 1
-C;X1400;Y2685
-MS0
-Y1000
-# Pousser Zone 1
-C;X1020;Y2685
-MD1
-C;X1500;Y2685
-MD0
-MS2
-OR+135
-# Déplacement vers Zone 2
-C;X1000;Y2400
-OR-0
-MD1
-# Calibrage vers la Zone 2
-C;X220;Y2400
-MD0
-OR+90
-MS0
-Y1000
-# Pousser Zone 2
-C;X220;Y1675
-MD1
-C;X220;Y2200
-MD0
-MS2
-# Orientation et déplacement vers Zone 3
-OR-20
-C;X800;Y2300
-OR+90
-MS0
-# Calibrage vers la Zone 3
-C;X800;Y1750
-MD1
-# Pousser Zone 3
-C;X800;Y1800
-MD0
-MS0
-OR-135
-C;X390;Y2500
-OR-0
-MD1
-C;X200;Y2500
-MD0
+START;X0;Y0;OR+0
+
+
+#test carte moteur
+
+
+
+
+C;X100;Y100
+C;X250;Y150
+C;X400;Y100
+C;X550;Y250
+C;X700;Y150
+C;X850;Y300
+C;X700;Y500
+C;X500;Y700
+C;X250;Y600
+C;X100;Y400
+
+
+
+
+FIN

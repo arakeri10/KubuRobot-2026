@@ -44,10 +44,6 @@ class Robot:
         self.last_y = self.y
         self.last_theta = self.theta
     
-    def set_speed(self):
-
-        self.speed = math.sqrt((self.x - self.last_x)**2 + (self.y - self.last_y)**2) / self.time
-
     def set_time(self, t=None):
         self.time = time.time() if t is None else t
 
@@ -95,6 +91,7 @@ class Lidar(Node):
 
         self.tirette = 0
 
+        self.motor_instruction = ""
         self.robot_stopped = False
         self.need_stop = False
         self.stop_sended = False
@@ -119,7 +116,7 @@ class Lidar(Node):
                                         (self.robot.last_y - self.robot.y) ** 2) / (diff_time)
             self.robot.last_time = current_time
             self.robot.set_last_coords()
-        self.get_logger().info(f"Odometry reçue: x={self.robot.x:.2f} mm, y={self.robot.y:.2f} mm, theta={self.robot.theta:.2f}°, speed={self.robot.speed:.2f} mm/s")
+        self.get_logger().debug(f"Odometry reçue: x={self.robot.x:.2f} mm, y={self.robot.y:.2f} mm, theta={self.robot.theta:.2f}°, speed={self.robot.speed:.2f} mm/s")
     
     def handle_sllidar(self, data):
         self.get_logger().debug("Nouveau message LaserScan reçu")
@@ -144,7 +141,7 @@ class Lidar(Node):
     
     def handle_motor_instruction(self, instruction):
         self.motor_instruction = instruction.data
-        self.get_logger().info(f"recive data")
+        self.get_logger().debug("Motor instruction received")
         if self.is_backword_instruction():
             self.get_logger().info(f"is backword instruction")
             self.inverse_orientation = True

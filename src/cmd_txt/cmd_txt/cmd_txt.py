@@ -33,7 +33,6 @@ ZONE_POSSIBLE = {"0": [1, 1, 2, 2], "1": [1, 2, 1, 2], "2": [2, 1, 1, 2],
 
 HAND_POS = {SubType.FRONT: 1, SubType.REAR: 2, SubType.LEFT: 3, SubType.RIGHT: 4}
 POMP_POS = {"0": "3", "1": "2", "2": "1", "3": "4"}
-ZONE_GET = []
 
 
 class cmd_txt(Node):
@@ -72,7 +71,7 @@ class cmd_txt(Node):
         self.odometry_subscriber = self.create_subscription(Point, 'odometry', self.handle_odometry, 10)
         self.update_position_subscriber = self.create_subscription(Point, 'update_position', self.handle_update_position, 10)
         self.odometry_publisher = self.create_publisher(Point, 'odometry', 10)
-        self.detected_robot_subscriber = self.create_subscription(String, 'detected_robot', self.handle_detected_robot, 10)
+        self.detected_robot_subscriber = self.create_subscription(Polygon, 'detected_robot', self.handle_detected_robot, 10)
         self.path_request_pending = False
         self.last_path_response = None
         self._lidar_reroute_done = False
@@ -97,6 +96,7 @@ class cmd_txt(Node):
         self.color = -1
         self.zone_color: list[list[int]] = [[3, 3, 3, 3] for _ in range(10)]
         self.zone_data_received = ""
+        self.zone_get: list[int] = []
         self.odometry = Point()
         self.detected_robot = Polygon()
 
@@ -116,6 +116,7 @@ class cmd_txt(Node):
 
     def load_command(self, file_name: str):
         self.command_list.clear()
+        self.zone_get.clear()
         zone_dir = "Blue" if self.color == 1 else "Yellow"
         default_path = f"{os.getcwd()}/src/cmd_txt/cmd_txt/txt/Zone/{zone_dir}/{file_name}.txt"
         fallback_path = f"{os.getcwd()}/src/ihm/ihm/{file_name}.txt"
@@ -141,8 +142,8 @@ class cmd_txt(Node):
                 try:
                     if command.startswith("PR") and command[-2] == "5":
                         if len(command) > 4:
-                            ZONE_GET.append(int(command[-1]))
-                            self.get_logger().info(f"Zone à libérer ajoutée: {ZONE_GET[-1]}")
+                            self.zone_get.append(int(command[-1]))
+                            self.get_logger().info(f"Zone à libérer ajoutée: {self.zone_get[-1]}")
                     if command.startswith("PP") and command[-2] == "5":
                         for i in range(1, 4):
                             self.command_list.append(Command(f"PP{command[2]}{i}"))
@@ -157,12 +158,12 @@ class cmd_txt(Node):
         temp_lst = [data for data in self.command_list]
         for i, data in enumerate(self.command_list):
             if data.type == Type.RELEASE:
-                if len(ZONE_GET) == 0:
+                if len(self.zone_get) == 0:
                     self.get_logger().error("Aucune zone à libérer trouvée pour la commande de release")
                     continue
                 idx = temp_lst.index(data)
                 temp_lst.pop(idx)
-                for pos, color in enumerate(self.zone_color[ZONE_GET[0]-1]):
+                for pos, color in enumerate(self.zone_color[self.zone_get[0]-1]):
                     if color == 3 or color == self.color:
                         temp_lst.insert(idx, Command(f"PR{HAND_POS[data.subtype]}{POMP_POS[str(pos)]}"))
                         idx += 1
@@ -170,7 +171,7 @@ class cmd_txt(Node):
                     else:
                         temp_lst.insert(self.temporaire, Command(f"PR{HAND_POS[data.subtype]}{POMP_POS[str(pos)]}"))
 
-                ZONE_GET.pop(0)
+                self.zone_get.pop(0)
         self.command_list.clear()
         self.command_list.extend(temp_lst)
                     
@@ -230,25 +231,16 @@ class cmd_txt(Node):
         except ValueError:
             self.get_logger().error(f"Invalid odometry data: {odometry}")
 
-    def handle_detected_robot(self, detected):
-        self.get_logger().debug(f"Detected robot updated: {detected.data}")
-        points = detected.data.split(";")
-        polygon = Polygon()
-        for i in range(0, len(points), 2):
-            try:
-                x = float(points[i])
-                y = float(points[i+1])
-                polygon.points.append(Point(x, y, 0))
-            except ValueError:
-                self.get_logger().error(f"Invalid detected robot data: {detected.data}")
-        self.detected_robot = polygon
+    def handle_detected_robot(self, detected: Polygon):
+        self.get_logger().debug(f"Detected robot updated: {len(detected.points)} points")
+        self.detected_robot = detected
 
     def handle_zone_data(self, zone_data):
         if zone_data.data != self.zone_data_received:
             self.zone_data_received = zone_data.data
             zone = self.zone_data_received.split(":")
             for i, data in enumerate(zone):
-                self.zone_color[len(self.zone_color)-1-i] = ZONE_POSSIBLE[f"{data}"]
+                self.zone_color[len(self.zone_color)-1-i] = ZONE_POSSIBLE.get(data, [3, 3, 3, 3])
             self.get_logger().info(f"Données de la zone mises à jour: {self.zone_color}")
     
     def handle_recalage_request(self, msg: String):
@@ -343,11 +335,11 @@ class cmd_txt(Node):
                 self.general_instruction_publisher.publish(command)
 
             case ComType.PREDICT_PATH:
-                sx = self.odometry_subscriber.odometry.x
-                sy = self.odometry_subscriber.odometry.y
+                sx = self.odometry.x
+                sy = self.odometry.y
                 gx = self.current_command.value[0]
                 gy = self.current_command.value[1]
-                self.last_path_response = self.path_response_subscriber.path
+                self.last_path_response = None
                 self.path_request_pending = True
                 command.data = f"{sx};{sy};{gx};{gy}"
                 self.path_request_publisher.publish(command)

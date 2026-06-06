@@ -2,7 +2,7 @@ import rclpy
 from rclpy.node import Node
 from cmd_txt.Command import Command, ComType, Type, SubType, Doned
 import os
-from time import sleep
+import time
 
 from std_msgs.msg import String, Int8
 from geometry_msgs.msg import Point, Polygon
@@ -102,8 +102,9 @@ class cmd_txt(Node):
 
         self.start_once = False
         self.end_once = False
+        self._delay_until: float | None = None
 
-        self.loop_time = 0.0001  # seconds
+        self.loop_time = 0.01  # seconds (100 Hz)
 
         self.get_logger().info("cmd_txt initialisé et prêt à recevoir des commandes")
 
@@ -436,15 +437,10 @@ class cmd_txt(Node):
             self.current_command = self.command_list[0] if self.has_commands() else None
 
             if not self.is_current_command_none() and self.current_command.type == Type.DELAY:
-                self.get_logger().info("Début du délai de la commande suivante")
-
-                sleep(self.current_command.value[0]/1000)
-
-                self.get_logger().info("Fin du délai")
-
+                delay_ms = self.current_command.value[0]
+                self.get_logger().info(f"Début du délai: {delay_ms} ms")
+                self._delay_until = time.monotonic() + delay_ms / 1000.0
                 self.command_list.pop(0)
-                self.get_logger().info(f"Next Commande : {self.command_list[0]}")
-
                 self.current_command = self.command_list[0] if self.has_commands() else None
 
     def is_time_back_to_zone(self):
@@ -478,6 +474,12 @@ class cmd_txt(Node):
 
 
     def match_loop(self):
+        if self._delay_until is not None:
+            if time.monotonic() < self._delay_until:
+                return
+            self.get_logger().info("Fin du délai")
+            self._delay_until = None
+
         # self.handle_lidar_obstacle()
         self.next_command()
         self.send_command()

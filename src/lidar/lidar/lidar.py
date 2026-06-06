@@ -48,9 +48,8 @@ class Robot:
 
         self.speed = math.sqrt((self.x - self.last_x)**2 + (self.y - self.last_y)**2) / self.time
 
-    def set_time(self, time=time.time()):
-        
-        self.time = time
+    def set_time(self, t=None):
+        self.time = time.time() if t is None else t
 
 class Table:
 
@@ -102,7 +101,7 @@ class Lidar(Node):
         self.resume_sended = True
         self.inverse_orientation = False
 
-        self.loop_time = 0.0001  # Time in seconds between each loop of the main_loop
+        self.loop_time = 0.01  # Time in seconds between each loop of the main_loop (100 Hz)
 
         self.get_logger().info("lidar_node initialisé avec succès")
 
@@ -288,7 +287,7 @@ def main(args=None):
 
     lidar_node = Lidar(robot, table, threshold_detection_distance=400)
 
-    lidar_node.robot.set_time()
+    lidar_node.robot.set_time()  # initialise le timestamp de référence
 
     rclpy.spin(lidar_node)
 

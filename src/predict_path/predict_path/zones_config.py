@@ -8,10 +8,10 @@
 # RESTRICTED → cellule praticable mais fortement pénalisée (coût ×10)
 #
 # ROBOT_RADIUS_MM : inflation automatique de chaque zone (centre robot)
-# CELL_SIZE_MM    : résolution de la grille (50 mm → grille 40 × 60)
+# CELL_SIZE_MM    : résolution de la grille (25 mm → grille 80 × 120)
 
 ROBOT_RADIUS_MM: int = 205  # demi-diagonale du robot 330×220 mm → √(165²+110²) ≈ 198 mm
-CELL_SIZE_MM: int = 8
+CELL_SIZE_MM: int = 25
 
 # ---------------------------------------------------------------------------
 # Zones interdites – VERT sur l'image

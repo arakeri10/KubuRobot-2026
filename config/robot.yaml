@@ -1,0 +1,89 @@
+# Configuration centrale du robot CDR2026 — racine du workspace, indépendante des nœuds.
+# Éditer ici les réglages réutilisables d'une année à l'autre. Chargé par config/cdr_config.py.
+# Convention table : 0,0 en bas-gauche ; 2000,3000 en haut-droite ; unités en mm.
+
+match:
+  duration_s: 100          # durée du match (timer.MATCH_DURATION_S)
+  time_back_to_zone_s: 7   # instant (s restantes) du retour en zone (cmd_txt)
+
+table:
+  width_mm: 2000           # axe X
+  length_mm: 3000          # axe Y
+
+robot:
+  entrax_mm: 306              # entraxe roues codeuses (firmware)
+  chassis_width_mm: 220       # largeur du châssis
+  chassis_length_mm: 330      # longueur du châssis
+  zone_clearance_mm: 15       # écartement par défaut robot <-> zone
+  # Approche d'une zone (centre robot) = bord_zone + demi-extension châssis + zone_clearance_mm.
+  # 4 bras (avant/arrière/gauche/droite), chacun prend 4 kaplas ; récup. avec n'importe quel bras vide.
+
+lidar:
+  threshold_detection_mm: 400   # distance d'arrêt
+  fov_deg: 60                   # demi-cône avant de détection
+
+speed:
+  # MS<x> -> vitesse max (mm/s). ESTIMATIONS : à mesurer sur le vrai robot.
+  ms_presets_mmps:
+    0: 300
+    1: 700
+    2: 1100
+
+back_to_zone:
+  # Points de retour par couleur, [X, Y] en mm (aujourd'hui en dur dans cmd_txt.back_to_zone).
+  blue:
+    - [500, 2450]
+    - [1800, 2700]
+  yellow:
+    - [500, 450]
+    - [1800, 300]
+
+zone_possible:
+  # Donnée d'année : ordre des couleurs de kaplas par zone, vu depuis la gauche.
+  # 1 = bleu, 2 = jaune, 3 = inconnu. Clés = identifiants de zone (string).
+  "0": [1, 1, 2, 2]
+  "1": [1, 2, 1, 2]
+  "2": [2, 1, 1, 2]
+  "3": [2, 2, 1, 1]
+  "4": [2, 1, 2, 1]
+  "5": [1, 2, 2, 1]
+  "-1": [3, 3, 3, 3]
+
+zones:
+  # Zones de RÉCUPÉRATION (ramassage) visées par cmd_auto. (x,y) = MILIEU DU BORD côté terrain (mm).
+  # X (0–2000)=vertical table, Y (0–3000)=horizontal.
+  # Approche : centre robot = ce bord + 180 (= longueur/2 (165) + clearance (15)), perpendiculaire au bord, vers le terrain.
+  # Préhension possible uniquement depuis le côté ouvert, le long de la longueur des kaplas (impose l'orientation d'approche).
+  # x,y = milieu du bord côté terrain ; cx,cy = centre de la zone (donne la direction d'approche).
+  - {id: 1, x: 1200, y: 250,  cx: 1200,  cy: 175}
+  - {id: 2, x: 400,  y: 250,  cx: 400,   cy: 175}
+  - {id: 3, x: 250,  y: 1100, cx: 175,   cy: 1100}
+  - {id: 4, x: 725,  y: 1150, cx: 797.5, cy: 1150}
+  - {id: 5, x: 725,  y: 1850, cx: 797.5, cy: 1850}
+  - {id: 6, x: 250,  y: 1900, cx: 175,   cy: 1900}
+  - {id: 7, x: 400,  y: 2750, cx: 400,   cy: 2825}
+  - {id: 8, x: 1200, y: 2750, cx: 1200,  cy: 2825}
+
+recalage:
+  # Auto-recalage en début de match : si auto_at_start=true, la séquence de la couleur du
+  # robot est insérée AU DÉBUT de la command_list au lancement (avant la stratégie).
+  # Remplir avec la choré de recalage (cf. cmd_txt/.../Zone/<couleur>/recalage.txt), SANS le FIN final.
+  # Ex. bleu : ["START;X1450;Y2750;OR-90", "MS0", "Y200", "C;X1450;Y2850", "W", "MD1", "C;X1450;Y2600"]
+  auto_at_start: false
+  sequence:
+    blue: []
+    yellow: []
+
+zones_depot:
+  # Zones de DÉPÔT (centres x,y en mm). Source : ZONES_DEPOT fourni par l'utilisateur (centres).
+  # On n'y dépose que les kaplas de notre couleur (cf. logique RELEASE de cmd_txt).
+  - {id: 1,  x: 800,  y: 100}
+  - {id: 2,  x: 100,  y: 700}
+  - {id: 3,  x: 800,  y: 800}
+  - {id: 4,  x: 1450, y: 1250}
+  - {id: 5,  x: 800,  y: 2900}
+  - {id: 6,  x: 100,  y: 2300}
+  - {id: 7,  x: 800,  y: 2200}
+  - {id: 8,  x: 1450, y: 1750}
+  - {id: 9,  x: 800,  y: 1500}
+  - {id: 10, x: 100,  y: 1500}

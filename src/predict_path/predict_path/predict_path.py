@@ -2,9 +2,16 @@ import json
 import math
 
 import rclpy
-from geometry_msgs.msg import Point, Polygon
+
+# Compat logger rclpy <-> modules compilés (.so) : voir config/cdr_logging.py
+try:
+    from cdr_logging import patch_rclpy_logging
+    patch_rclpy_logging()
+except Exception:
+    pass
+from geometry_msgs.msg import Polygon
 from rclpy.node import Node
-from std_msgs.msg import String
+from std_msgs.msg import String, Int8
 
 from predict_path.astar import (
     CELL_FREE,
@@ -70,84 +77,56 @@ class PredictPath(Node):
             robot_radius=ROBOT_RADIUS_MM,
         )
         self._grid = [row[:] for row in self._base_grid]
-        self._opponent_pos: tuple[float, float] | None = None
-        self._robot_pos: tuple[float, float] = (0.0, 0.0)
+        self._opponent_pos: list[tuple[float, float]] | None = None
 
         self._path_pub = self.create_publisher(String, 'path_response', 10)
         self.create_subscription(String, 'path_request', self._on_path_request, 10)
         self.create_subscription(Polygon, 'detected_robot', self._on_detected_robot, 10)
-        self.create_subscription(Point, 'odometry', self._on_odometry, 10)
+        self.create_subscription(Int8, 'tirette', self._on_tirette, 10)
 
         self._log_grid_stats()
         self.get_logger().info('Nœud predict_path prêt.')
 
-    def _on_odometry(self, msg: Point) -> None:
-        self._robot_pos = (msg.x, msg.y)
+    def _on_tirette(self, msg: Int8) -> None:
+        if msg.data == 2:
+            # Signal de fin/arrêt général : on coupe proprement ce nœud.
+            self.get_logger().info("tirette=2 : arrêt propre de predict_path")
+            rclpy.shutdown()
 
     def _on_detected_robot(self, msg: Polygon) -> None:
-        nearby_debug = [
-            p for p in msg.points
-            if math.hypot(p.x - self._robot_pos[0], p.y - self._robot_pos[1]) < 700.0
-        ]
+        # Un obstacle PAR point détecté (le nœud lidar publie un centroïde par
+        # robot regroupé). L'ancien centroïde unique fusionnait les 2 robots
+        # d'une équipe adverse en un obstacle fantôme à mi-chemin — là où il
+        # n'y a personne — sans rien marquer là où ils sont vraiment.
+        points = [(p.x, p.y) for p in msg.points]
 
-        # if len(nearby_debug) > 0:
-            # self.get_logger().debug(
-            #     f'[detected_robot] {len(msg.points)} point(s) reçu(s), '
-            #     f'{len(nearby_debug)} à moins de 700 mm '
-            #     f'(robot à ({self._robot_pos[0]:.0f}, {self._robot_pos[1]:.0f}))'
-            # )
-
-        if not msg.points:
+        if not points:
             if self._opponent_pos is not None:
-                #  self.get_logger().debug('Aucun point détecté – réinitialisation de la grille active.')
                 self._grid = [row[:] for row in self._base_grid]
                 self._opponent_pos = None
-                # self.get_logger().info('Robot adverse disparu – grille statique restaurée.')
             return
 
-        opp_x = sum(p.x for p in msg.points) / len(msg.points)
-        opp_y = sum(p.y for p in msg.points) / len(msg.points)
-
-        # self.get_logger().debug(
-        #     f'Centroïde adversaire calculé: ({opp_x:.1f}, {opp_y:.1f}) mm  '
-        #     f'(depuis {len(nearby_debug)} point(s) proche(s) affichés: '
-        #     + ', '.join(f'({p.x:.0f},{p.y:.0f})' for p in nearby_debug) + ')'
-        # )
-
-        # Éviter une reconstruction si la position n'a pas bougé d'une cellule
-        if self._opponent_pos is not None:
-            dx = abs(opp_x - self._opponent_pos[0])
-            dy = abs(opp_y - self._opponent_pos[1])
-            # self.get_logger().debug(
-            #     f'Déplacement adversaire: dx={dx:.1f} mm  dy={dy:.1f} mm  '
-            #     f'(seuil={self._cell_size} mm)'
-            # )
-            if dx < self._cell_size and dy < self._cell_size:
-                # self.get_logger().debug('Déplacement sous le seuil – grille inchangée.')
+        # Éviter une reconstruction si aucun robot n'a bougé d'une cellule.
+        if self._opponent_pos is not None and len(points) == len(self._opponent_pos):
+            if all(abs(x - ox) < self._cell_size and abs(y - oy) < self._cell_size
+                   for (x, y), (ox, oy) in zip(points, self._opponent_pos)):
                 return
 
-        self._opponent_pos = (opp_x, opp_y)
+        self._opponent_pos = points
         self._grid = [row[:] for row in self._base_grid]
-        cx_min, cy_min, cx_max, cy_max = _apply_opponent_zone(
-            self._grid, opp_x, opp_y, self._cell_size, ROBOT_RADIUS_MM
-        )
-        # self.get_logger().debug(
-        #     f'Zone interdite dynamique: cellules col=[{cx_min}..{cx_max}] '
-        #     f'row=[{cy_min}..{cy_max}]  '
-        #     f'({(cx_max-cx_min+1)*(cy_max-cy_min+1)} cellules marquées)'
-        # )
-        # self.get_logger().info(
-        #     f'Zone dynamique mise à jour: robot adverse à ({opp_x:.0f}, {opp_y:.0f}) mm'
-        # )
+        for opp_x, opp_y in points:
+            _apply_opponent_zone(
+                self._grid, opp_x, opp_y, self._cell_size, ROBOT_RADIUS_MM
+            )
 
     def _on_path_request(self, msg: String) -> None:
         try:
             parts = msg.data.split(';')
             sx, sy, gx, gy = float(parts[0]), float(parts[1]), float(parts[2]), float(parts[3])
         except (ValueError, IndexError):
-            # self.get_logger().warn(
-            #     f"Format de requête invalide : '{msg.data}'  (attendu: sx;sy;gx;gy)"
-            # )
+            self.get_logger().warn(
+                f"Format de requête invalide : '{msg.data}' (attendu: sx;sy;gx;gy)")
+            self._publish_path([])   # débloque le demandeur au lieu de le laisser en attente
             return
 
         # self.get_logger().info(
@@ -161,18 +140,16 @@ class PredictPath(Node):
         path = a_star(self._grid, (sx, sy), (gx, gy), self._cell_size)
 
         if not path:
-            # self.get_logger().warn(
-            #     f'No path found from ({sx:.1f}, {sy:.1f}) to ({gx:.1f}, {gy:.1f})'
-            # )
+            self.get_logger().warn(
+                f'Aucun chemin trouvé de ({sx:.1f}, {sy:.1f}) à ({gx:.1f}, {gy:.1f})'
+            )
             self._publish_path([])
             return
 
-        # self.get_logger().debug(f'A* brut: {len(path)} waypoints avant lissage')
-        # path = smooth_path(path, self._grid, self._cell_size)
-        # self.get_logger().info(f'Path found: {len(path)} waypoints')
-        # self.get_logger().debug(
-        #     'Waypoints: ' + ' → '.join(f'({x:.0f},{y:.0f})' for x, y in path)
-        # )
+        # Lissage par ligne de vue : indispensable pour ne pas transformer
+        # chaque cellule de la grille en une micro-commande C;X;Y moteur.
+        path = smooth_path(path, self._grid, self._cell_size)
+        self.get_logger().info(f'Chemin trouvé: {len(path)} waypoints')
         self._publish_path(path)
 
     def _publish_path(self, path: list[tuple[float, float]]) -> None:
@@ -208,7 +185,8 @@ def main(args=None):
         pass
     finally:
         node.destroy_node()
-        rclpy.shutdown()
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == '__main__':

@@ -35,6 +35,7 @@
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/msg/laser_scan.hpp>
 #include <std_srvs/srv/empty.hpp>
+#include <std_msgs/msg/int8.hpp>
 #include "sl_lidar.h"
 #include "math.h"
 
@@ -60,7 +61,17 @@ class SLlidarNode : public rclcpp::Node
     {
 
       scan_pub = this->create_publisher<sensor_msgs::msg::LaserScan>("scan", rclcpp::QoS(rclcpp::KeepLast(10)));
-      
+
+      // Arrêt propre : sur tirette=2 (fin/arrêt général), on demande la sortie de
+      // la boucle de travail via need_exit, exactement comme le ferait un Ctrl-C.
+      tirette_sub = this->create_subscription<std_msgs::msg::Int8>(
+          "tirette", rclcpp::QoS(rclcpp::KeepLast(10)),
+          [this](const std_msgs::msg::Int8::SharedPtr msg) {
+              if (msg->data == 2) {
+                  RCLCPP_INFO(this->get_logger(), "tirette=2 : arret propre de sllidar_node");
+                  need_exit = true;
+              }
+          });
     }
 
   private:    
@@ -443,6 +454,7 @@ public:
 
   private:
     rclcpp::Publisher<sensor_msgs::msg::LaserScan>::SharedPtr scan_pub;
+    rclcpp::Subscription<std_msgs::msg::Int8>::SharedPtr tirette_sub;
     rclcpp::Service<std_srvs::srv::Empty>::SharedPtr start_motor_service;
     rclcpp::Service<std_srvs::srv::Empty>::SharedPtr stop_motor_service;
 

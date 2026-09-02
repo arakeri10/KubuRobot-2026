@@ -3,12 +3,14 @@
 <package format="3">
   <name>cmd_txt</name>
   <version>1.0.0</version>
-  <description>Main package for CDR 2025 robot</description>
+  <description>Package principal du robot CDR2026 : machine à états du match et protocole de commandes</description>
   <maintainer email="github@arakeri.net">Arakeri10</maintainer>
   <license>Apache-2.0</license>
 
   <exec_depend>rclpy</exec_depend>
   <exec_depend>std_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>match_engine</exec_depend>
 
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>

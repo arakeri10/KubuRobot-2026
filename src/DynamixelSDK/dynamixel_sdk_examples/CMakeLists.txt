@@ -15,6 +15,7 @@ find_package(ament_cmake REQUIRED)
 find_package(dynamixel_sdk REQUIRED)
 find_package(dynamixel_sdk_custom_interfaces REQUIRED)
 find_package(rclcpp REQUIRED)
+find_package(std_msgs REQUIRED)
 
 include_directories(include)
 
@@ -24,6 +25,7 @@ ament_target_dependencies(read_write_node
   dynamixel_sdk_custom_interfaces
   dynamixel_sdk
   rclcpp
+  std_msgs
 )
 
 # Install

@@ -1,33 +1,49 @@
 import rclpy
+
+# Compat logger rclpy <-> modules compilés (.so) : voir config/cdr_logging.py
+try:
+    from cdr_logging import patch_rclpy_logging
+    patch_rclpy_logging()
+except Exception:
+    pass
 from rclpy.node import Node
-from cmd_txt.Command import Command, ComType, Type, SubType, comTypeCmdKey
+from cmd_txt.Command import Command, ComType, comTypeCmdKey
+from cmd_txt.constants import PROGRAM_TIRETTE, TXT_DIR
 import os
+import serial
 from time import sleep
 
 from std_msgs.msg import String, Int8
-from geometry_msgs.msg import Point, Polygon
+from geometry_msgs.msg import Point
 from dynamixel_sdk_custom_interfaces.msg import SetPosition
 
 
-PORT_NAME = {ComType.ACTION: '/dev/STM32Action', ComType.MOTOR: '/dev/STM32Moteur'}
-VALIDE_LINK = PORT_NAME.fromkeys(PORT_NAME.keys(), False)
-GENERAL_INSTRUCTION_VALIDATION = {}
+# Chemins des ports série STM32, surchargeables par variable d'environnement.
+# Défaut = matériel réel. Le simulateur `match_sim` fournit des pty et pointe
+# ces variables dessus (aucun impact en production où les variables sont absentes).
+PORT_NAME = {
+    ComType.ACTION: os.environ.get('STM32_ACTION_PORT', '/dev/STM32Action'),
+    ComType.MOTOR: os.environ.get('STM32_MOTEUR_PORT', '/dev/STM32Moteur'),
+}
+
 BAUDRATE = 115200
 TIMEOUT = 1
-MAXIMUM_DELTA = 100
-MAXIMUM_DELTA_O = 20
 
-program_tirette = [-1, 0, 1]  
-# -1: zone non sélectionnée
-# 0: Zone selectionné, en attante du début du match
-# 1: Match démarré
+# Taille d'une trame complète "[" + 26 hex + "]"
+FRAME_LEN = 28
+
 
 class Communication(Node):
 
     def __init__(self):
         super().__init__('communication_node')
         self.get_logger().info('Communication node has been started.')
+        self._VALIDE_LINK = PORT_NAME.fromkeys(PORT_NAME.keys(), False)
+        self._RETRY_INTERVAL = 5.0  # seconds
+        self._RECONNECTING = PORT_NAME.fromkeys(PORT_NAME.keys(), None)
         self.serial_ports = {}
+        self._rx_buffers: dict[ComType, bytearray] = {ct: bytearray() for ct in PORT_NAME}
+        self._GENERAL_INSTRUCTION_VALIDATION = {}
         self.initialize_serial_ports()
 
         self.instruction_motor_subscriber = self.create_subscription(String, 'instruction_motor', self.handle_motor_commands, 10)
@@ -56,9 +72,7 @@ class Communication(Node):
         self.last_sensor_command = None
         self.last_general_command = None
 
-        self.dynamixel_commands: list[tuple[int, list[int], list[int]]] = [(-1, [], [])]
-        del self.dynamixel_commands[0]
-
+        self.dynamixel_commands: list[tuple[int, list[int], list[int]]] = []
         self.load_dynamixel_commands()
 
         self.init_dynamixel()
@@ -75,9 +89,9 @@ class Communication(Node):
         self.time = -1
         self.tirette = -1
 
-        self.loop_time = 0.0001  # seconds
-
-        self.send_test_once = False
+        # 100 Hz : lecture série réactive sans saturer le CPU (l'ancienne
+        # boucle tournait à 1 kHz pour aucun gain réel de latence).
+        self.loop_time = 0.01  # seconds
 
         self.get_logger().info("Communication node initialized and ready to receive commands")
 
@@ -89,21 +103,33 @@ class Communication(Node):
         ser.write((f"[{cmd.encode()}]").encode('utf-8'))
         self.get_logger().info(f"Initialization command sent to {com_type.name}")
 
-    def initialize_serial_ports(self) -> None:
-        import serial
-        for com_type, port in PORT_NAME.items():
+    def initialize_serial_port(self, com_type: ComType) -> None:
+        try:
+            ser = serial.Serial(PORT_NAME[com_type], BAUDRATE, timeout=TIMEOUT, dsrdtr=False)
+            sleep(2)
+            self.serial_ports[com_type] = ser
+            self.get_logger().info(f"Connected to {PORT_NAME[com_type]} for {com_type.name}")
             try:
-                ser = serial.Serial(port, BAUDRATE, timeout=TIMEOUT, dsrdtr=False)
-                sleep(2) 
-                self.serial_ports[com_type] = ser
-                self.get_logger().info(f"Connected to {port} for {com_type.name}")
-                try:
-                    self.send_link_test(ser, com_type)
-                except serial.SerialException as e:
-                    self.get_logger().error(f"Failed to send initialization command to {com_type.name}: {e}")
-
+                self.send_link_test(ser, com_type)
             except serial.SerialException as e:
-                self.get_logger().error(f"Failed to connect to {port} for {com_type.name}: {e}")
+                self.get_logger().error(f"Failed to send initialization command to {com_type.name}: {e}")
+            
+            if self._RECONNECTING[com_type]:
+                self._RECONNECTING[com_type].cancel()
+                self._RECONNECTING[com_type] = None
+                self.get_logger().info(f"Reconnection successful for {com_type.name}, stopped retry timer.")
+
+        except serial.SerialException as e:
+            self.get_logger().error(f"Failed to connect to {PORT_NAME[com_type]} for {com_type.name}: {e}")
+            # Un seul timer de retry par port : chaque échec passait ici et créait
+            # un timer DE PLUS (jamais annulé) -> population doublée tous les 5 s
+            # tant que le port restait absent (STM32 débranché = Pi saturé).
+            if self._RECONNECTING[com_type] is None:
+                self._RECONNECTING[com_type] = self.create_timer(self._RETRY_INTERVAL, lambda: self.initialize_serial_port(com_type))  # retry every 5 seconds
+
+    def initialize_serial_ports(self) -> None:
+        for com_type, port in PORT_NAME.items():
+            self.initialize_serial_port(com_type)
 
     def publish_data(self, data: str) -> None:
         command = String()
@@ -120,7 +146,7 @@ class Communication(Node):
             case ComType.ALL:
                 self.general_feedback_publisher.publish(command)
             case _:
-                self.get_logger().warning(f"Unknown command type received: {ComType.name}")
+                self.get_logger().warning(f"Unknown command type received in feedback: {data}")
 
     def publish_odometry(self, data: str) -> None:
         cmd = Command.decode(data[1:-1])
@@ -129,74 +155,109 @@ class Communication(Node):
         coordinates.y = float(cmd.value[1]) * (-1 if cmd.signed_value[1] else 1)
         coordinates.z = float(cmd.value[2]) * (-1 if cmd.signed_value[2] else 1)
         self.odometry_publisher.publish(coordinates)
-        #self.get_logger().info(f"Published odometry: x={coordinates.x} y={coordinates.y} z={coordinates.z}")
 
     def read_serial(self, com_type: ComType) -> None:
-        if com_type in self.serial_ports:
-            ser = self.serial_ports[com_type]
-
+        if com_type not in self.serial_ports:
+            return
+        ser = self.serial_ports[com_type]
+        try:
+            waiting = ser.in_waiting
+            if waiting:
+                self._rx_buffers[com_type] += ser.read(waiting)
+            self._extract_frames(com_type)
+        except Exception as e:
+            self.get_logger().error(f"Error reading from {com_type.name}: {e}")
+            self._VALIDE_LINK[com_type] = False
             try:
-                if ser.in_waiting > 0:
-                    tampon = ser.read()
-                    data = tampon.decode()
-                    
-                    if (data == "["):
-                        while (ser.in_waiting > 0 and not data.endswith("]")):
-                            tampon = ser.read()
-                            data += tampon.decode()
+                ser.close()
+            except Exception as close_e:
+                self.get_logger().error(f"Error closing serial port for {com_type.name}: {close_e}")
+            del self.serial_ports[com_type]
+            self.get_logger().info(f"Attempting to reconnect to {com_type.name}")
+            self.initialize_serial_port(com_type)
 
-                    if data and len(data) == 28:
-                        data = data.lower()
+    def _extract_frames(self, com_type: ComType) -> None:
+        """Extrait toutes les trames complètes '[....]' du buffer du port.
 
-                        self.get_logger().info(f"Received from {com_type.name}: {len(data)=} |{data=}|") if not is_odometry_data(data) else None
+        Une trame partielle reste dans le buffer jusqu'à réception du reste
+        au tick suivant (plus aucune trame perdue, contrairement à l'ancienne
+        lecture octet par octet à 1 kHz)."""
+        buf = self._rx_buffers[com_type]
+        while True:
+            start = buf.find(b'[')
+            if start == -1:
+                buf.clear()  # aucun début de trame : on jette le bruit
+                return
+            end = buf.find(b']', start)
+            if end == -1:
+                del buf[:start]  # trame incomplète : on garde à partir du '['
+                return
+            frame = bytes(buf[start:end + 1]).decode(errors='ignore')
+            del buf[:end + 1]
+            self._process_frame(com_type, frame)
 
-                        if is_link_test(data):
-                            self.get_logger().info(f"Link test received from {com_type.name}.")
-                            VALIDE_LINK[com_type] = True
-                            GENERAL_INSTRUCTION_VALIDATION[com_type] = False
-                            self.get_logger().info(f"Links status: {VALIDE_LINK}")
-                            return
+    def _process_frame(self, com_type: ComType, data: str) -> None:
+        if not data or len(data) != FRAME_LEN:
+            return
+        data = data.lower()
 
-                        if is_odometry_data(data):
-                            self.publish_odometry(data)
-                            return
+        if not is_odometry_data(data):
+            self.get_logger().info(f"Received from {com_type.name}: {len(data)=} |{data=}|")
 
-                        if is_pid_d_instruction(data):
-                            self.pid_d_received = True
+        if is_link_test(data):
+            self.get_logger().info(f"Link test received from {com_type.name}.")
+            self._VALIDE_LINK[com_type] = True
+            self._GENERAL_INSTRUCTION_VALIDATION[com_type] = False
+            self.get_logger().info(f"Links status: {self._VALIDE_LINK}")
+            return
 
-                        if is_pid_o_instruction(data):
-                            self.pid_o_received = True
+        if is_odometry_data(data):
+            self.publish_odometry(data)
+            return
 
-                        if is_general_instruction(data):
-                            GENERAL_INSTRUCTION_VALIDATION[com_type] = True
-                            self.get_logger().info(f"General validation for : {com_type}")
-                            if not all(list(GENERAL_INSTRUCTION_VALIDATION.values())):
-                                return
+        if is_pid_d_instruction(data):
+            self.pid_d_received = True
 
-                        if is_tirette_signal(data):
-                            msg = Int8()
-                            msg.data = 1
-                            self.tirette_publisher.publish(msg)
-                            self.get_logger().info(f"tirette partie")
+        if is_pid_o_instruction(data):
+            self.pid_o_received = True
 
-                        self.publish_data(data)
-            except Exception as e:
-                self.get_logger().error(f"Error reading from {com_type.name}: {e}")
-        
+        if is_general_instruction(data):
+            self._GENERAL_INSTRUCTION_VALIDATION[com_type] = True
+            self.get_logger().info(f"General validation for : {com_type}")
+            # On n'attend que les ports ENCORE connectés : une entrée périmée
+            # d'un port débranché bloquait sinon le feedback pour tout le match.
+            if not all(self._GENERAL_INSTRUCTION_VALIDATION.get(ct, False)
+                       for ct in self.serial_ports):
+                return
+
+        if is_tirette_signal(data):
+            msg = Int8()
+            msg.data = 1
+            self.tirette_publisher.publish(msg)
+            self.get_logger().info("tirette partie")
+
+        self.publish_data(data)
+
     def write_serial(self, com_type: ComType, message: str) -> None:
         if com_type in self.serial_ports:
             ser = self.serial_ports[com_type]
             try:
-                if com_type is ComType.MOTOR:
-                    self.log_motor_position_command(message)
                 ser.write((f"[{message}]").encode('utf-8'))
                 self.get_logger().info(f"Sent to {com_type.name}: [{message}]")
+                # L'acquittement provient de la trame renvoyée par le STM32
+                # (isDone=1), lue par read_serial -> _process_frame -> publish_data.
             except Exception as e:
-                VALIDE_LINK[com_type] = False
+                self._VALIDE_LINK[com_type] = False
                 self.send_link_test(ser, com_type)
                 self.get_logger().error(f"Error writing to {com_type.name}: {e}")
 
         elif com_type is ComType.ALL:
+            # Réarme l'attente d'ack de chaque port connecté. Sans ce reset,
+            # seul le 1er envoi général après le link-test attendait vraiment
+            # les 2 STM32 ; ensuite le premier ack suffisait et le feedback
+            # général était publié en double.
+            for ct in self.serial_ports.keys():
+                self._GENERAL_INSTRUCTION_VALIDATION[ct] = False
             for ct in self.serial_ports.keys():
                 self.write_serial(ct, message)
 
@@ -244,45 +305,26 @@ class Communication(Node):
         if self.last_general_command != command.data:
             self.last_general_command = command.data
             self.write_serial(ComType.ALL, self.last_general_command)
-            if (command.data.startswith("[50e0f")):
-                self.write_serial(ComType.MOTOR, self.last_motor_command)
-
-    def log_motor_position_command(self, message: str) -> None:
-        try:
-            cmd = Command.decode(message)
-        except Exception as e:
-            self.get_logger().warning(f" boup Impossible de décoder la commande moteur: {message} ({e})")
-            return
-
-        if cmd.type == Type.MOVE and cmd.subtype == SubType.COORDINATE_MOVE:
-            x = -cmd.value[0] if cmd.signed_value[0] else cmd.value[0]
-            y = -cmd.value[1] if cmd.signed_value[1] else cmd.value[1]
-            self.get_logger().info(f"boup Commande moteur position envoyée: x={x} y={y}")
-            return
-
-        if cmd.type == Type.MOVE and cmd.subtype == SubType.ORIENTATION_MOVE:
-            orientation = -cmd.value[0] if cmd.signed_value[0] else cmd.value[0]
-            self.get_logger().info(f"boup Commande moteur orientation envoyée: theta={orientation}")
-            return
-
-        if cmd.type == Type.UP_POS:
-            x = cmd.value[0]
-            y = cmd.value[1]
-            orientation = -cmd.value[2] if cmd.signed_value[2] else cmd.value[2]
-            self.get_logger().info(
-                f"boup Commande moteur update position envoyée: x={x} y={y} theta={orientation}"
-            )
+            # Pas de re-send moteur après une reprise lidar (A0) : le firmware
+            # conserve la cible du déplacement et reprend l'asservissement seul
+            # sur LIDAR_RESUME (wheel_state=NON_STOPPED, cf. user_main.cpp).
+            # L'ancien test startswith("[50e0f") ne matchait d'ailleurs jamais :
+            # les messages du topic n'ont pas de crochets.
 
     def handle_tirette(self, tirette: Int8) -> None:
         self.get_logger().debug(f"Handling tirette signal: {tirette.data}")
         self.tirette = tirette.data
+        if tirette.data == 2:
+            # Signal de fin/arrêt général : on coupe proprement ce nœud.
+            self.get_logger().info("tirette=2 : arrêt propre de communication")
+            rclpy.shutdown()
 
     def handle_timer(self, timer: Int8) -> None:
         self.get_logger().debug(f"Handling timer signal: {timer.data}")
         self.time = timer.data
 
     def load_dynamixel_commands(self) -> None:
-        file = os.getcwd() + "/src/cmd_txt/cmd_txt/txt/Dynamixel_Command.txt"
+        file = os.path.join(TXT_DIR, "Dynamixel_Command.txt")
         with open(file, 'r') as f:
             lines = f.readlines()
             for line in lines:
@@ -302,7 +344,7 @@ class Communication(Node):
                 except Exception as e:
                     self.get_logger().warning(f"Error parsing line: {line} ({e})")
         self.get_logger().info(f"Loaded Dynamixel commands: {self.dynamixel_commands}")
-    
+
     def fetch_dynamixel_commands(self, data: int) -> tuple[list[int], list[int]]:
         for cmd in self.dynamixel_commands:
             if cmd[0] == data:
@@ -319,10 +361,8 @@ class Communication(Node):
             self.com_dynamixel_publisher.publish(data)
             sleep(0.1)
 
-    
-    
     def load_PID_parameters(self) -> dict[str, tuple[float, float, float]]:
-        file = os.getcwd() + "/src/cmd_txt/cmd_txt/txt/PID_Parameters.txt"
+        file = os.path.join(TXT_DIR, "PID_Parameters.txt")
         pid_params = {"distance": (0.0, 0.0, 0.0), "angle": (0.0, 0.0, 0.0)}
         try:
             with open(file, 'r') as f:
@@ -349,10 +389,10 @@ class Communication(Node):
             return pid_params
 
     def can_send_PID_D(self) -> bool:
-        return VALIDE_LINK[ComType.MOTOR] and not self.pid_d_sended
+        return self._VALIDE_LINK[ComType.MOTOR] and not self.pid_d_sended
 
     def can_send_PID_O(self) -> bool:
-        return VALIDE_LINK[ComType.MOTOR] and not self.pid_o_sended and self.pid_d_received
+        return self._VALIDE_LINK[ComType.MOTOR] and not self.pid_o_sended and self.pid_d_received
 
     def send_PID_D_parameters(self) -> None:
         distance_params = self.pid_params.get("distance", (0.0, 0.0, 0.0))
@@ -372,43 +412,54 @@ class Communication(Node):
             self.pid_o_sended = True
 
     def main_loop(self):
-        if self.tirette not in program_tirette:
+        if self.tirette not in PROGRAM_TIRETTE:
             self.loop_timer.cancel()
             return
-        
+
         if self.time == -1:
             self.idle_loop()
 
-        for ser in PORT_NAME.keys():
-            self.read_serial(ser)
+        for com_type in PORT_NAME.keys():
+            self.read_serial(com_type)
+
 
 def is_link_test(data: str) -> bool:
-    return data.startswith(f"[{Command("L").encode()[0:5]}")
+    return data.startswith(f"[{Command('L').encode()[0:5]}")
+
 
 def is_odometry_data(data: str) -> bool:
-    return data.startswith(f"[{Command("MO-1").encode()[0:5]}")
+    return data.startswith(f"[{Command('MO-1').encode()[0:5]}")
+
 
 def is_general_instruction(data: str) -> bool:
-    return data.startswith(f"[{Command("L").encode()[0:1]}")
+    return data.startswith(f"[{Command('L').encode()[0:1]}")
+
 
 def is_pid_d_instruction(data: str) -> bool:
-    return data.startswith(f"[{Command("MAD;-1;-1;-1").encode()[0:5]}")
+    return data.startswith(f"[{Command('MAD;-1;-1;-1').encode()[0:5]}")
+
 
 def is_pid_o_instruction(data: str) -> bool:
-    return data.startswith(f"[{Command("MAO;-1;-1;-1").encode()[0:5]}")
+    return data.startswith(f"[{Command('MAO;-1;-1;-1').encode()[0:5]}")
+
 
 def is_tirette_signal(data: str) -> bool:
-    return data.startswith(f"[{Command("T").encode()[0:5]}")
+    return data.startswith(f"[{Command('T').encode()[0:5]}")
+
 
 def main(args=None) -> None:
     rclpy.init(args=args)
     communication_node = Communication()
+    try:
+        rclpy.spin(communication_node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        communication_node.get_logger().info("Arrêt de communication_node")
+        communication_node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
 
-    rclpy.spin(communication_node)
-
-    communication_node.get_logger().info("Arrêt de communication_node")
-    communication_node.destroy_node()
-    rclpy.shutdown()
 
 if __name__ == "__main__":
     main()

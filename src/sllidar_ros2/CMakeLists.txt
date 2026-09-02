@@ -35,6 +35,7 @@ find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
+find_package(std_msgs REQUIRED)
 
 ################################################################################
 # Build
@@ -51,6 +52,7 @@ ament_target_dependencies(sllidar_node
   rclcpp
   std_srvs
   sensor_msgs
+  std_msgs
 )
 
 add_executable(sllidar_client src/sllidar_client.cpp)

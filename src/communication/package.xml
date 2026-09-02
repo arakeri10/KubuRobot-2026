@@ -2,10 +2,17 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>communication</name>
-  <version>0.0.0</version>
-  <description>TODO: Package description</description>
-  <maintainer email="eceborg@todo.todo">eceborg</maintainer>
+  <version>1.0.0</version>
+  <description>Passerelle série entre ROS2 et les cartes STM32 (moteur/actions) du robot CDR2026</description>
+  <maintainer email="eceborg@arakeri.net">Arakeri10</maintainer>
   <license>Apache-2.0</license>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>cmd_txt</exec_depend>
+  <exec_depend>dynamixel_sdk_custom_interfaces</exec_depend>
+  <exec_depend>python3-serial</exec_depend>
 
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>

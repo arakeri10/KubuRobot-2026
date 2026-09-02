@@ -1,13 +1,25 @@
 import rclpy
+
+# Compat logger rclpy <-> modules compilés (.so) : voir config/cdr_logging.py
+try:
+    from cdr_logging import patch_rclpy_logging
+    patch_rclpy_logging()
+except Exception:
+    pass
 from rclpy.node import Node
 
 from std_msgs.msg import Int8
 
-program_tirette = [-1, 0, 1]  
-# -1: zone non sélectionnée
-# 0: Zone selectionné, en attante du début du match
-# 1: Match démarré
-match_tirette = 1
+from cmd_txt.constants import PROGRAM_TIRETTE
+
+try:
+    from cdr_config import CONFIG
+except ImportError:
+    CONFIG = None   # config/ hors du PYTHONPATH (lancement hors scripts) -> valeurs par défaut
+
+MATCH_TIRETTE = 1          # tirette signalant le début du match
+MATCH_DURATION_S = CONFIG["match"]["duration_s"] if CONFIG else 100   # config/robot.yaml (fallback 100)
+
 
 class Timer(Node):
     def __init__(self):
@@ -15,68 +27,85 @@ class Timer(Node):
         self.get_logger().info("Initialisation de timer_node")
 
         self.timer_publisher = self.create_publisher(Int8, 'timer', 10)
-        self.tirette_subscriber = self.create_subscription(Int8, 'tirette', self.handle_tirette, 10)
-
         self.tirette_publisher = self.create_publisher(Int8, 'tirette', 10)
+        self.tirette_subscriber = self.create_subscription(Int8, 'tirette', self.handle_tirette, 10)
+        self.pause_subscriber = self.create_subscription(Int8, 'pause', self.handle_pause, 10)
 
-        self.timer_period = 1.0                     # seconds
-        self.time = Int8()                          # initial time in seconds
-        self.time.data = 100
+        self.time = Int8()
+        self.time.data = MATCH_DURATION_S
         self.timer_publisher.publish(self.time)
-        self.timer = None
+
+        self.countdown = None      # timer ROS du compte à rebours 1 Hz
         self.tirette = -1
 
-        self.loop_time = 0.0001  # Time in seconds between each loop of the main_loop
-        self.main_time = self.create_timer(self.loop_time, self.main_loop)
+        self.get_logger().info("timer_node prêt (compte à rebours piloté par la tirette)")
 
-    def start_timer(self):
-        if self.timer is None:
-            self.timer = self.create_timer(self.timer_period, self.timer_callback)
-            self.get_logger().info(f'Time remaining: {self.time.data} seconds')
+    def start_countdown(self):
+        if self.countdown is None:
+            self.countdown = self.create_timer(1.0, self.countdown_callback)
+            self.get_logger().info(f'Compte à rebours démarré: {self.time.data} secondes')
 
-    def timer_callback(self):
-        if self.time.data >= 0:
-            self.time.data -= 1
-            self.timer_publisher.publish(self.time)
-            self.get_logger().info(f'Time remaining: {self.time.data} seconds')
-        else:
-            self.timer.cancel()
-            self.get_logger().info('Timer finished!')
+    def stop_countdown(self):
+        if self.countdown is not None:
+            self.countdown.cancel()
+            self.countdown = None
 
     def reset_timer(self):
-        self.time.data = 100
+        self.time.data = MATCH_DURATION_S
         self.timer_publisher.publish(self.time)
-        self.get_logger().info('Timer reset to 100 seconds')
+        self.get_logger().info(f'Timer remis à {MATCH_DURATION_S} secondes')
 
-    def handle_tirette(self, tirette):
+    def countdown_callback(self):
+        self.time.data -= 1
+        self.timer_publisher.publish(self.time)
+        self.get_logger().info(f'Time remaining: {self.time.data} seconds')
+
+        if self.time.data <= 0:
+            self.stop_countdown()
+            self.get_logger().info('Timer finished!')
+            # Signal de fin de match : fait sortir les autres nœuds de leur boucle
+            end = Int8()
+            end.data = 2
+            self.tirette_publisher.publish(end)
+            self.reset_timer()
+
+    def handle_tirette(self, tirette: Int8):
         self.tirette = tirette.data
-
-    def main_loop(self):
-        if self.tirette in program_tirette:
-            if self.tirette == match_tirette and self.timer is None:
-                self.start_timer()
-            elif self.tirette != match_tirette and self.timer is not None:
-                self.timer.cancel()
-                self.timer = None
-                self.get_logger().info('Timer stopped due to tirette change')
-            if self.time.data == -1:
-                self.reset_timer()
-                self.tirette_publisher.publish(Int8(data=2))  # Publish -1 to reset tirette
+        if tirette.data == 2:
+            # Signal de fin/arrêt général : on coupe proprement ce nœud.
+            self.get_logger().info("tirette=2 : arrêt propre de timer_node")
+            self.stop_countdown()
+            rclpy.shutdown()
+            return
+        if self.tirette == MATCH_TIRETTE:
+            self.start_countdown()
         else:
-            if self.timer is not None:
-                self.timer.cancel()
-                self.timer = None
-                self.get_logger().info('Timer stopped due to tirette being out of program range')
+            # Toute autre valeur (pause, reset, fin de match) arrête le compte à rebours
+            if self.countdown is not None:
+                self.stop_countdown()
+                self.get_logger().info('Compte à rebours arrêté (changement de tirette)')
+
+    def handle_pause(self, msg: Int8):
+        if msg.data:                          # pause -> gèle l'horloge
+            self.stop_countdown()
+            self.get_logger().info("Match en pause : compte à rebours gelé")
+        elif self.tirette == MATCH_TIRETTE:   # reprise -> relance si match en cours
+            self.start_countdown()
+            self.get_logger().info("Reprise : compte à rebours relancé")
+
 
 def main(args=None):
     rclpy.init(args=args)
     timer_node = Timer()
-
-    rclpy.spin(timer_node)
-
-    timer_node.get_logger().info("Arrêt de timer_node")
-    timer_node.destroy_node()
-    rclpy.shutdown()
+    try:
+        rclpy.spin(timer_node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        timer_node.get_logger().info("Arrêt de timer_node")
+        timer_node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == "__main__":

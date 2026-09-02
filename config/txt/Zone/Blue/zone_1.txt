@@ -1,0 +1,19 @@
+START;X0;Y0;OR+0
+
+
+#test pompes
+
+
+PP351
+D10
+Y1000
+D9
+Y1000
+PR351
+Y2000
+PR35
+Y2000
+
+
+
+FIN

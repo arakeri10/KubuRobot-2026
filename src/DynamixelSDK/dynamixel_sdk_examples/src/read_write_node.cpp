@@ -69,6 +69,18 @@ ReadWriteNode::ReadWriteNode()
 
   const auto QOS_RKL10V = rclcpp::QoS(rclcpp::KeepLast(qos_depth)).reliable().durability_volatile();
 
+  // Arrêt propre : sur tirette=2 (fin/arrêt général), le nœud se coupe lui-même
+  // (rclcpp::shutdown -> rclcpp::spin rend la main -> sortie propre du main).
+  tirette_subscriber_ = this->create_subscription<std_msgs::msg::Int8>(
+    "tirette", rclcpp::QoS(rclcpp::KeepLast(10)),
+    [this](const std_msgs::msg::Int8::SharedPtr msg) -> void
+    {
+      if (msg->data == 2) {
+        RCLCPP_INFO(this->get_logger(), "tirette=2 : arret propre de read_write_node");
+        rclcpp::shutdown();
+      }
+    });
+
   set_position_subscriber_ = this->create_subscription<SetPosition>("set_position",
                                                                     QOS_RKL10V,
                                                                     [this](const SetPosition::SharedPtr msg) -> void

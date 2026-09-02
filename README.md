@@ -1,6 +1,6 @@
 # Préambule
 
-Cette documentation a pour but de facilité la compréhension gloable de l'ensemble du projet ROS2 de la CDR2025. Chaque noeud a son propre `README.md` afin de détailler chaque spécification de chaque noeud. <br> 
+Cette documentation a pour but de facilité la compréhension gloable de l'ensemble du projet ROS2 de la CDR2026. Chaque noeud a son propre `README.md` afin de détailler chaque spécification de chaque noeud. <br> 
 On a par la suite utiliser le terme workspace pour définir l'ensemble du projet ROS2 et package pour chaque noeud.
 
 # Comment paramétrer un port USB et le renommer
@@ -25,7 +25,7 @@ Si vous souhaitez vérifier si l'opération à correctement été réalisée, ex
 # Lancement globale du code. 
 
 Pour lancer l'ensemble des packages et réaliser un match, il existe deux méthode :
-- La première utiles pour lancer en boucle afin de maximiser les tests. il vous suffit d'aller dans `/home/eceborg/Documents/Shell` et d'y executer le `Launch.sh` via la commande `bash Launch.sh (Zone)` (ou `bash /home/eceborg/Documents/Shell/Launch.sh (Zone)` pour l'executer de n'importe quel sous dossier)
+- La première utiles pour lancer en boucle afin de maximiser les tests. il vous suffit d'aller dans `/home/eceborg/cdr2026_ws/Shell` et d'y executer le `Launch.sh` via la commande `bash Launch.sh (Zone)` (ou `bash /home/eceborg/cdr2026_ws/Shell/Launch.sh (Zone)` pour l'executer de n'importe quel sous dossier)
 
 
 # Lancement d'un unique Node
@@ -40,10 +40,8 @@ Voici quelque exemple tirés des différents packages utilisé dans ce workspace
 - `ros2 run ihm ihm`
 - `ros2 run lidar lidar`
 - `ros2 run timer timer`
-
-Petit particularité pour le noeud du lidar venant du Github officiel, les deux commande sont a éxecuter
-- `sudo chmod 777 /dev/Lidar`
 - `ros2 launch sllidar_ros2 sllidar_a2m12_launch.py`
+
 
 
 

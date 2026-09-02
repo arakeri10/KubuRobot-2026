@@ -24,6 +24,7 @@
 #include "dynamixel_sdk/dynamixel_sdk.h"
 #include "dynamixel_sdk_custom_interfaces/msg/set_position.hpp"
 #include "dynamixel_sdk_custom_interfaces/srv/get_position.hpp"
+#include "std_msgs/msg/int8.hpp"
 
 
 class ReadWriteNode : public rclcpp::Node
@@ -37,6 +38,7 @@ public:
 
 private:
   rclcpp::Subscription<SetPosition>::SharedPtr set_position_subscriber_;
+  rclcpp::Subscription<std_msgs::msg::Int8>::SharedPtr tirette_subscriber_;
   rclcpp::Service<GetPosition>::SharedPtr get_position_server_;
 
   int present_position;

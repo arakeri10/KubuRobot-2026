@@ -1,19 +1,23 @@
 import rclpy
+
+# Compat logger rclpy <-> modules compilés (.so) : voir config/cdr_logging.py
+try:
+    from cdr_logging import patch_rclpy_logging
+    patch_rclpy_logging()
+except Exception:
+    pass
 from rclpy.node import Node
 
 import math
 import time
 
-from cmd_txt.Command import Command, ComType, comTypeCmdKey
+from cmd_txt.Command import Command
+from cmd_txt.constants import PROGRAM_TIRETTE
 
 from std_msgs.msg import String, Int8
 from geometry_msgs.msg import Point, Polygon, Point32
 from sensor_msgs.msg import LaserScan
 
-program_tirette = [-1, 0, 1]  
-# -1: zone non sélectionnée
-# 0: Zone selectionné, en attante du début du match
-# 1: Match démarré
 
 class Robot:
 
@@ -21,15 +25,13 @@ class Robot:
 
         self.x = x                      # Default 0mm
         self.y = y                      # Default 0mm
-        self.theta = theta              # Default 0mm
+        self.theta = theta              # Default 0°
 
         self.last_x = self.x
         self.last_y = self.y
         self.last_theta = self.theta
 
-        self.time = time.time()
-        self.last_time = self.time
-
+        self.last_time = time.time()
         self.speed = 0
 
     def set_coords(self, x, y, theta):
@@ -43,14 +45,7 @@ class Robot:
         self.last_x = self.x
         self.last_y = self.y
         self.last_theta = self.theta
-    
-    def set_speed(self):
 
-        self.speed = math.sqrt((self.x - self.last_x)**2 + (self.y - self.last_y)**2) / self.time
-
-    def set_time(self, time=time.time()):
-        
-        self.time = time
 
 class Table:
 
@@ -61,13 +56,14 @@ class Table:
 
         self.detection_border_origin_x = detection_border_origin_x  # Default 100mm
         self.detection_border_origin_y = detection_border_origin_y  # Default 100mm
-        
+
         self.detection_border_width = detection_border_width        # Default 2825mm
         self.detection_border_length = detection_border_length      # Default 1825mm
 
+
 class Lidar(Node):
 
-    def __init__(self, robot, table, lidar_base_angle=0, threshold_point_grouping=100, threshold_detection_distance=700):
+    def __init__(self, robot, table, lidar_base_angle=0, threshold_point_grouping=100, threshold_detection_distance=700, fov_deg=60):
         super().__init__('lidar_node')
         self.get_logger().info("Initialisation de lidar_node")
 
@@ -75,6 +71,7 @@ class Lidar(Node):
         self.tirette_subscriber = self.create_subscription(Int8, 'tirette', self.handle_tirette, 10)
         self.odometry_subscriber = self.create_subscription(Point, 'odometry', self.handle_odometry, 10)
         self.motor_instruction_subscriber = self.create_subscription(String, 'instruction_motor', self.handle_motor_instruction, 10)
+        self.config_subscriber = self.create_subscription(String, 'lidar_config', self.handle_config, 10)
 
         self.detected_robot_publisher = self.create_publisher(Polygon, 'detected_robot', 10)
         self.general_instruction_publisher = self.create_publisher(String, 'instruction_general', 10)
@@ -86,6 +83,7 @@ class Lidar(Node):
         self.lidar_base_angle = lidar_base_angle                            # Default 0
         self.threshold_point_grouping = threshold_point_grouping            # Default 100
         self.threshold_detection_distance = threshold_detection_distance    # Default 700
+        self.fov_deg = fov_deg                                              # demi-cône de détection avant (deg)
 
         self.angle_tab = []
         self.distance_tab = []
@@ -95,72 +93,86 @@ class Lidar(Node):
         self.robots_detected = []
 
         self.tirette = 0
+        self.motor_instruction = ""
+        self.angle_direction = 0
 
-        self.robot_stopped = False
         self.need_stop = False
         self.stop_sended = False
         self.resume_sended = True
         self.inverse_orientation = False
 
-        self.loop_time = 0.0001  # Time in seconds between each loop of the main_loop
-
+        # La détection est désormais déclenchée par l'arrivée d'un scan
+        # (≈ 10-15 Hz) plutôt que par une boucle à 1 kHz : même réactivité,
+        # charge CPU divisée par ~100 sur le Raspberry Pi 5.
         self.get_logger().info("lidar_node initialisé avec succès")
-
-        self.main_time = self.create_timer(self.loop_time, self.main_loop)
 
     def handle_odometry(self, odometry):
         self.robot.set_coords(odometry.x,
                               odometry.y,
                               odometry.z)
-                                      
+
         current_time = time.time()
         diff_time = current_time - self.robot.last_time
         if diff_time > 0.5:
-            self.robot.speed = math.sqrt((self.robot.last_x - self.robot.x) ** 2 + \
-                                        (self.robot.last_y - self.robot.y) ** 2) / (diff_time)
+            self.robot.speed = math.sqrt((self.robot.last_x - self.robot.x) ** 2 +
+                                         (self.robot.last_y - self.robot.y) ** 2) / diff_time
             self.robot.last_time = current_time
             self.robot.set_last_coords()
-        self.get_logger().info(f"Odometry reçue: x={self.robot.x:.2f} mm, y={self.robot.y:.2f} mm, theta={self.robot.theta:.2f}°, speed={self.robot.speed:.2f} mm/s")
-    
+        self.get_logger().debug(f"Odometry reçue: x={self.robot.x:.2f} mm, y={self.robot.y:.2f} mm, theta={self.robot.theta:.2f}°, speed={self.robot.speed:.2f} mm/s")
+
     def handle_sllidar(self, data):
         self.get_logger().debug("Nouveau message LaserScan reçu")
         angle_tab = []
         distance_tab = []
         quality_tab = []
-        
+
+        n = len(data.ranges)
         for i, ranges in enumerate(data.ranges):
-            if str(ranges) != "inf":
-                angle_tab.append(map_range(i, 0, (len(data.ranges) - 1), 0, 359))
+            if math.isfinite(ranges):
+                angle_tab.append(map_range(i, 0, (n - 1), 0, 359))
                 distance_tab.append(round(ranges * 1000))
                 quality_tab.append(data.intensities[i])
 
-                #self.get_logger().info("angle : " + str(angle_tab[-1]) + "    distance : " + str(distance_tab[-1]) + "    quality_tab : " + str(quality_tab[-1]))
+        self.angle_tab = angle_tab
+        self.distance_tab = distance_tab
+        self.quality_tab = quality_tab
 
-                self.angle_tab = angle_tab
-                self.distance_tab = distance_tab
-                self.quality_tab = quality_tab
-    
+        # Pipeline de détection exécuté une fois par scan (événementiel).
+        if self.tirette in PROGRAM_TIRETTE:
+            self.detect_robots()
+            self.publish_robot_detected()
+            self.send_stop()
+
     def handle_tirette(self, tirette):
         self.tirette = tirette.data
-    
+        if tirette.data == 2:
+            # Signal de fin/arrêt général : on coupe proprement ce nœud.
+            self.get_logger().info("tirette=2 : arrêt propre de lidar_node")
+            rclpy.shutdown()
+
     def handle_motor_instruction(self, instruction):
         self.motor_instruction = instruction.data
-        self.get_logger().info(f"recive data")
         if self.is_backword_instruction():
-            self.get_logger().info(f"is backword instruction")
             self.inverse_orientation = True
-            return
-        if self.is_forward_instruction():
-            self.get_logger().info(f"is forward instruction")
+        elif self.is_forward_instruction():
             self.inverse_orientation = False
-            return
-        
+
+    def handle_config(self, msg):
+        # Réglage à chaud depuis l'IHM (Options Lidar) : "dist_mm;fov_deg".
+        try:
+            dist, fov = msg.data.split(";")
+            self.threshold_detection_distance = int(float(dist))
+            self.fov_deg = int(float(fov))
+            self.get_logger().info(
+                f"Config lidar mise à jour: seuil={self.threshold_detection_distance}mm, fov=±{self.fov_deg}°")
+        except (ValueError, IndexError):
+            self.get_logger().warning(f"lidar_config invalide: '{msg.data}' (attendu: dist_mm;fov_deg)")
 
     def is_backword_instruction(self):
-        return "[107060001" in self.motor_instruction
-        
+        return Command("MD1").encode() in self.motor_instruction
+
     def is_forward_instruction(self):
-        return "[107060000" in self.motor_instruction   
+        return Command("MD0").encode() in self.motor_instruction
 
     def publish_robot_detected(self):
         polygon: Polygon = Polygon()
@@ -179,46 +191,57 @@ class Lidar(Node):
             if (self.distance_tab[i] > 0) and (self.quality_tab[i] == 15):
                 angle = self.angle_tab[i]
                 distance = self.distance_tab[i]
-                robot_angle = (self.robot.theta + self.lidar_base_angle + 90) % 360
-                # Calculate the position of the detected point
-                x = map_range(self.robot.x, 0, self.table.width, self.table.detection_border_origin_x, self.table.detection_border_width) + distance * math.cos(math.radians(angle + robot_angle - self.lidar_base_angle))
-                y = map_range(self.robot.y, 0, self.table.length, self.table.detection_border_origin_y, self.table.detection_border_length) + distance * math.sin(math.radians(angle + robot_angle - self.lidar_base_angle))
+                # Cap du point dans le REPÈRE ROBOT : angle du scan + offset de montage.
+                # lidar_base_angle = direction du 0 du lidar par rapport à l'avant du
+                # robot (convention firmware : +90 = gauche). L'ancienne formule
+                # additionnait puis retranchait l'offset (angle + θ + base - base) :
+                # il s'annulait, le paramètre était sans effet et la détection
+                # supposait toujours un lidar aligné sur l'avant.
+                bearing = angle + self.lidar_base_angle
+                # Position en mm dans le repère table (0..2000, 0..3000) :
+                # cap monde = bearing + θ ; Y inversé (firmware posY -= dY).
+                x = self.robot.x + distance * math.cos(math.radians(bearing + self.robot.theta))
+                y = self.robot.y - distance * math.sin(math.radians(bearing + self.robot.theta))
 
                 self.angle_direction = 180 if self.inverse_orientation else 0
-                
-                # Check if the point lies within the table boundaries
-                if (self.table.detection_border_origin_x <= x <= self.table.detection_border_width) and (self.table.detection_border_origin_y <= y <= self.table.detection_border_length):
+
+                # Zone de détection = table rognée d'une marge (origin) sur chaque bord,
+                # pour ignorer les objets trop proches des bordures (murs, spectateurs).
+                if (self.table.detection_border_origin_x <= x <= self.table.width - self.table.detection_border_origin_x) and \
+                   (self.table.detection_border_origin_y <= y <= self.table.length - self.table.detection_border_origin_y):
                     every_points_detected.append((x, y, angle))
 
-                    new_angle = (angle + robot_angle) % 360
-                    difference_angle = (new_angle - robot_angle + self.angle_direction)
+                    difference_angle = fov_offset(bearing, self.angle_direction)
 
-                    if -60 <= difference_angle <= 60:
-                        self.get_logger().debug(f"Point détecté à x: {x:.2f}, y: {y:.2f}, angle: {angle:.2f}, robot_angle: {robot_angle:.2f}, difference_angle: {difference_angle:.2f}")
+                    if -self.fov_deg <= difference_angle <= self.fov_deg:
+                        self.get_logger().debug(f"Point détecté à x: {x:.2f}, y: {y:.2f}, angle: {angle:.2f}, bearing: {bearing:.2f}, difference_angle: {difference_angle:.2f}")
                         points_detected.append((x, y, angle))
 
         # Group points to be a robot_detected
         self.robots_points_detected = self.group_points(every_points_detected)
         self.robots_detected = points_detected
-    
+
     def group_points(self, points):
-        # Initialize a dictionary to store groups of near points
-        groups = {}
+        # Groupes de points proches. Une seule passe (l'ancienne version testait chaque
+        # paire jusqu'à 2 fois : all() puis any()), et comparaison des distances AU CARRÉ
+        # (pas de sqrt dans la boucle O(n²)) — sémantique identique : un point rejoint le
+        # premier groupe contenant un point plus proche que le seuil, sinon nouveau groupe.
+        groups = []
         robots_detected = []
+        threshold_sq = self.threshold_point_grouping ** 2
 
         # Step 1: Determine the proximity of points and group them
-        for i, point_i in enumerate(points):
-            if all(self.calculate_distance(point_i, point_j) >= self.threshold_point_grouping for group_points in groups.values() for point_j in group_points):
-                # If the point is not near any existing group, create a new group
-                groups[i] = [point_i]
+        for point_i in points:
+            for group_points in groups:
+                if any((point_i[0] - p[0]) ** 2 + (point_i[1] - p[1]) ** 2 < threshold_sq
+                       for p in group_points):
+                    group_points.append(point_i)
+                    break
             else:
-                for group_points in groups.values():
-                    if any(self.calculate_distance(point_i, point_j) < self.threshold_point_grouping for point_j in group_points):
-                        group_points.append(point_i)
-                        break
+                groups.append([point_i])
 
         # Step 2: Calculate the average position for each group
-        for group_points in groups.values():
+        for group_points in groups:
             group_size = len(group_points)
             avg_x = sum(p[0] for p in group_points) / group_size
             avg_y = sum(p[1] for p in group_points) / group_size
@@ -232,25 +255,20 @@ class Lidar(Node):
 
             self.need_stop = False
             for (x, y, theta) in self.robots_detected:
-                distance_my_robot_to_robots = math.sqrt((map_range(self.robot.x, 0, self.table.width, self.table.detection_border_origin_x, self.table.detection_border_width) - x) ** 2 + (map_range(self.robot.y, 0, self.table.length, self.table.detection_border_origin_y, self.table.detection_border_length) - y) ** 2)
-                #self.get_logger().debug(f"Distance entre le robot et le robot détecté: {distance_my_robot_to_robots:.2f} mm {self.robot.speed:.2f} mm/s")
-                if distance_my_robot_to_robots < self.threshold_detection_distance + (self.robot.speed / 4): # default ratio_speed = 4 
-                    self.get_logger().info(f"Robot détecté à {x=} {y=} une distance de {distance_my_robot_to_robots:.2f} mm, en dessous du seuil de {self.threshold_detection_distance} mm et de {self.threshold_detection_distance + (self.robot.speed / 4)}, envoi de la commande d'arrêt")
+                distance_my_robot_to_robots = math.sqrt((self.robot.x - x) ** 2 + (self.robot.y - y) ** 2)
+                if distance_my_robot_to_robots < self.threshold_detection_distance + (self.robot.speed / 4):  # default ratio_speed = 4
+                    self.get_logger().debug(f"Robot détecté à {x=} {y=} une distance de {distance_my_robot_to_robots:.2f} mm, en dessous du seuil de {self.threshold_detection_distance} mm et de {self.threshold_detection_distance + (self.robot.speed / 4)}, envoi de la commande d'arrêt")
                     self.need_stop = True
                     if not self.stop_sended:
-                        self.get_logger().info(">>> STOP envoyé réellement WALLAH")
-
-                        self.get_logger().info(f"Envoi de la commande d'arrêt")
+                        self.get_logger().info("Envoi de la commande d'arrêt")
                         command = String()
                         command.data = self.get_stop_cmd()
                         self.general_instruction_publisher.publish(command)
                         self.stop_sended = True
                         self.resume_sended = False
-                        
 
             if (not self.need_stop) and (not self.resume_sended):
-                self.get_logger().info(">>> RESUME envoyé réellement WALLAH")
-
+                self.get_logger().info("Envoi de la commande de reprise")
                 command = String()
                 command.data = self.get_resume_cmd()
                 self.general_instruction_publisher.publish(command)
@@ -261,24 +279,26 @@ class Lidar(Node):
         return math.sqrt((point1[0] - point2[0]) ** 2 + (point1[1] - point2[1]) ** 2)
 
     def get_stop_cmd(self):
-        self.get_logger().info(f"Commande d'arrêt envoyée pipipip: {Command('A1').encode()}")
         return Command("A1").encode()
 
     def get_resume_cmd(self):
-        self.get_logger().info(f"Commande de reprise envoyée pipipip: {Command('A0').encode()}")
         return Command("A0").encode()
 
-    def main_loop(self):
 
-        self.detect_robots()
-        self.publish_robot_detected()
-        self.send_stop()
+def fov_offset(bearing, angle_direction):
+    """Écart angulaire NORMALISÉ dans [-180, 180] entre un cap dans le repère
+    robot (0 = avant, +90 = gauche ; pour un point du scan : angle lidar +
+    lidar_base_angle) et la direction surveillée (0 = avant, 180 = arrière).
 
-        if self.tirette not in program_tirette:
-            self.main_time.cancel()
+    La normalisation est indispensable : sans elle, un point à 350° (10° à droite
+    de l'avant) donnait un écart de 350 quand le cap du robot ne provoquait pas de
+    wrap-around du modulo, et sortait du cône ±fov -> angle mort dépendant du cap."""
+    return ((bearing + angle_direction + 180.0) % 360.0) - 180.0
+
 
 def map_range(x, in_min, in_max, out_min, out_max):
     return (x - in_min) * (out_max - out_min) / (in_max - in_min) + out_min
+
 
 def main(args=None):
     rclpy.init(args=args)
@@ -286,15 +306,25 @@ def main(args=None):
     robot = Robot()
     table = Table()
 
-    lidar_node = Lidar(robot, table, threshold_detection_distance=400)
+    try:
+        from cdr_config import CONFIG
+        _threshold = CONFIG["lidar"]["threshold_detection_mm"]
+        _fov = CONFIG["lidar"]["fov_deg"]
+    except Exception:
+        _threshold = 400   # config/ hors du PYTHONPATH -> valeurs par défaut
+        _fov = 60
+    lidar_node = Lidar(robot, table, threshold_detection_distance=_threshold, fov_deg=_fov)
 
-    lidar_node.robot.set_time()
+    try:
+        rclpy.spin(lidar_node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        lidar_node.get_logger().info("Arrêt de lidar_node")
+        lidar_node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
 
-    rclpy.spin(lidar_node)
-
-    lidar_node.get_logger().info("Arrêt de lidar_node")
-    lidar_node.destroy_node()
-    rclpy.shutdown()
 
 if __name__ == "__main__":
     main()

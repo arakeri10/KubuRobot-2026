@@ -3,24 +3,25 @@
 
 import math
 import os
-import subprocess
 import tkinter as tk
 from time import sleep
 
 from PIL import Image, ImageTk
 
-# ── Données zones ─────────────────────────────────────────────────────────
-# Ordre des couleurs des kaplas vu depuis la gauche de la zone
-# (zone à droite du robot, perpendiculaire) : 1 = kapla Bleu, 2 = kapla Jaune
-ZONE_POSSIBLE = {
-    "0": [1, 1, 2, 2],
-    "1": [1, 2, 1, 2],
-    "2": [2, 1, 1, 2],
-    "3": [2, 2, 1, 1],
-    "4": [2, 1, 2, 1],
-    "5": [1, 2, 2, 1],
-    "-1": [3, 3, 3, 3]
-}
+# ZONE_POSSIBLE (donnée d'année) est partagée via cmd_txt.constants, source config/robot.yaml.
+from cmd_txt.constants import ZONE_POSSIBLE
+
+
+def _config_asset(*parts):
+    """Chemin d'une ressource dans config/ (racine workspace), via cdr_config sur
+    le PYTHONPATH. Fallback : ancien emplacement embarqué dans le paquet."""
+    try:
+        import cdr_config
+        return os.path.join(os.path.dirname(os.path.abspath(cdr_config.__file__)), *parts)
+    except Exception:
+        return os.path.join(os.path.dirname(__file__), *parts)
+
+
 NUM_ZONES = 8
 CAPLA_COUNT = 4
 
@@ -47,7 +48,7 @@ F_LABEL  = ("Arial", 11)
 F_XL     = ("Arial", 22, "bold")
 
 # ── ROS2 / Mock automatique ───────────────────────────────────────────────
-_HAS_ROS = True
+_HAS_ROS = False
 try:
     import rclpy
     from rclpy.node import Node
@@ -55,11 +56,22 @@ try:
     from geometry_msgs.msg import Point, Polygon
     from cmd_txt.Command import Command
     _HAS_ROS = True
+    # Compat logger rclpy <-> modules compilés (.so) : voir config/cdr_logging.py
+    try:
+        from cdr_logging import patch_rclpy_logging
+        patch_rclpy_logging()
+    except Exception:
+        pass
 except ImportError:
     pass
 
 if not _HAS_ROS:
     from types import SimpleNamespace
+
+    class Int8: pass
+    class String: pass
+    class Point: x = 0.0; y = 0.0; z = 0.0
+    class Polygon: pass
 
     rclpy = SimpleNamespace(
         init=lambda args=None: None,
@@ -101,6 +113,8 @@ class ROS2Data(Node):
         self.zone_data_publisher       = self.create_publisher(String, 'zone_data', 10)
         self.get_zone_publisher        = self.create_publisher(Int8, 'zone', 10)
         self.tirette_publisher         = self.create_publisher(Int8, 'tirette', 10)
+        self.pause_publisher           = self.create_publisher(Int8, 'pause', 10)
+        self.lidar_config_publisher    = self.create_publisher(String, 'lidar_config', 10)
         self.update_position_publisher = self.create_publisher(Point, 'update_position', 10)
         self.dynamixel_publisher       = self.create_publisher(String, 'instruction_dynamixel', 10)
         self.request_cam_publisher     = self.create_publisher(Int8, 'request_cam', 10)
@@ -109,7 +123,10 @@ class ROS2Data(Node):
         self.timer_subscriber          = self.create_subscription(Int8, 'timer', self.handle_timer, 10)
         self.tirette_subscriber        = self.create_subscription(Int8, 'tirette', self.handle_tirette, 10)
         self.ihm_subscriber            = self.create_subscription(String, 'ihm_data', self.handle_ihm_data, 10)
-        self.detected_robot_subscriber = self.subscription = self.create_subscription(Polygon, 'detected_robot', self.handle_detected_robot, 10)
+        self.detected_robot_subscriber = self.create_subscription(Polygon, 'detected_robot', self.handle_detected_robot, 10)
+
+        self.instruction_subscriber    = self.create_subscription(String, 'instruction_motor', self.handle_instruction, 10)
+        self.instruction_act_subscriber = self.create_subscription(String, 'instruction_action', self.handle_instruction, 10)
 
         self.match_started             = False
         self.tirette = -2
@@ -117,6 +134,7 @@ class ROS2Data(Node):
         self.odometry = Point()
         self.ihm_data = ""
         self.detected_robot = Polygon()
+        self.instruction = ""          # dernière commande envoyée (décodée), pour affichage
 
         col = Int8()
         col.data = self.couleur
@@ -124,11 +142,15 @@ class ROS2Data(Node):
         data.data = self.zone
 
         if not os.environ.get('DISPLAY'):
+            # Le spin est indispensable : sans lui handle_ihm_data ne s'exécute
+            # jamais (callbacks rclpy = pendant un spin) -> boucle infinie qui
+            # inondait le topic. Le timeout cadence aussi la re-publication.
             while self.ihm_data != self.zone:
                 self.ihm_publisher.publish(data)
                 self.color_publisher.publish(col)
-            
-        self.get_logger().info(f"Zone de départ selectionnée : {self.ihm_data}") 
+                rclpy.spin_once(self, timeout_sec=0.1)
+
+        self.get_logger().info(f"Zone de départ selectionnée : {self.ihm_data}")
 
     def handle_tirette(self, tirette: Int8):
         self.tirette = tirette.data
@@ -147,6 +169,17 @@ class ROS2Data(Node):
         # Traite les données de détection du robot adverse
         self.detected_robot = msg
 
+    def handle_instruction(self, msg: String):
+        # Dernière commande envoyée aux cartes, décodée en court pour affichage (vue table).
+        try:
+            from cmd_txt.Command import Command
+            c = Command.decode(msg.data)
+            vals = [(-v if s else v) for v, s in zip(c.value, c.signed_value) if v]
+            sub = f"/{c.subtype.name}" if c.subtype.name != "NONE" else ""
+            self.instruction = f"{c.type.name}{sub} {vals if vals else ''}".strip()
+        except Exception:
+            self.instruction = msg.data
+
 
 # ── Application principale ────────────────────────────────────────────────
 class IHMApp:
@@ -158,13 +191,6 @@ class IHMApp:
         self.type_match = None  # "Libre" | "Strategie"
         self.strategie  = None  # "A" | "B" | "C" | "D"
         self.zone_data  = None  # dernier zone_data envoyé
-
-        # msg = Int8()
-        # msg.data = 1
-        # self.ros_data.get_logger().info(f"Envoi de la demande de publication de la caméra")
-        # self.ros_data.get_logger().info(f"Message envoyé : {msg.data}")
-        # self.ros_data.request_cam_publisher.publish(msg)
-        # sleep(10)
 
         self.root.title("CDR2026 - Interface Robot")
         self.root.geometry("1280x720")
@@ -192,7 +218,6 @@ class IHMApp:
             self._ros_tick()
 
         self.show("MenuPrincipal", push=False)
-
 
     # ── Barre de statut ───────────────────────────────────────────────────
     def _build_statusbar(self):
@@ -240,7 +265,10 @@ class IHMApp:
 
     # ── Tick ROS2 (100 ms) ────────────────────────────────────────────────
     def _ros_tick(self):
-        #self.ros_data.get_logger().info(f"{self.ros_data.odometry.x}")
+        # Sans spin, les callbacks d'abonnement ne s'exécutent JAMAIS en rclpy :
+        # tirette/timer/odométrie restaient figés et check_tirette ne voyait
+        # jamais la vraie tirette. (Même principe que sim_view._tick.)
+        rclpy.spin_once(self.ros_data, timeout_sec=0)
         self._status_vars["Tirette"].set(f"Tirette: {self.ros_data.tirette}")
         self._status_vars["Timer"].set(f"Timer: {self.ros_data.timer}s")
         self._status_vars["Pos"].set(f"X:{self.ros_data.odometry.x:.0f} Y:{self.ros_data.odometry.y:.0f} A:{self.ros_data.odometry.z:.0f}°")
@@ -251,20 +279,35 @@ class IHMApp:
             self.screens["InitPosition"].check_tirette()
 
         self.root.after(100, self._ros_tick)
-    
-    def quitter(self):
+
+    def toggle_pause(self):
+        # Pause/reprise du match : publie 1/0 sur `pause` ; le moteur (cmd_txt/cmd_auto)
+        # fige sa stratégie et le timer gèle le compte à rebours (canal lidar A1/A0 intact).
+        self.paused = not getattr(self, 'paused', False)
         if self.ros_data:
             msg = Int8()
-            msg.data = 99
+            msg.data = 1 if self.paused else 0
+            self.ros_data.pause_publisher.publish(msg)
+            self.ros_data.get_logger().info(
+                "Match en pause (IHM)" if self.paused else "Reprise du match (IHM)")
+        return self.paused
+
+    def quitter(self):
+        # Arrêt général propre : on publie tirette=2 ; chaque nœud (cmd_txt,
+        # communication, timer, lidar, predict_path, sllidar, dynamixel) le reçoit
+        # et se coupe lui-même proprement (destroy_node + shutdown). Plus de pkill.
+        if self.ros_data:
+            msg = Int8()
+            msg.data = 2
             self.ros_data.tirette_publisher.publish(msg)
-            self.ros_data.get_logger().info("Arrêt de l'IHM")
+            self.ros_data.get_logger().info("Arrêt général du ROS (tirette=2)")
             sleep(0.2)
         self.root.destroy()
-        subprocess.run(['pkill', '-f', 'cdr2026_ws'], timeout=3)
+
 
 # ── Écran de base ─────────────────────────────────────────────────────────
 class BaseEcran(tk.Frame):
-    
+
     def __init__(self, parent, app, titre, bg=FOND):
         super().__init__(parent, bg=bg)
         self.app  = app
@@ -299,6 +342,27 @@ class BaseEcran(tk.Frame):
 
 
 # ═══════════════════════════════════════════════════════════════════════════
+# Sélection Kapla – logique de l'écran plein écran (inliné depuis choix_couleur_capla.py)
+# ═══════════════════════════════════════════════════════════════════════════
+
+# Zones de ramassage
+_CAPLA_ZONES_RAMASSAGE = [
+    ("zone_ramassage_1", 100/4,  (2000-1300)/4, 250/4,  (2000-1100)/4, "black"),  # Z1 – gauche haut
+    ("zone_ramassage_2", 100/4,  (2000-500)/4,  250/4,  (2000-300)/4,  "black"),  # Z2 – gauche bas
+    ("zone_ramassage_3", 1000/4, (2000-250)/4,  1200/4, (2000-100)/4,  "black"),  # Z3 – centre-gauche bas
+    ("zone_ramassage_4", 1050/4, (2000-870)/4,  1250/4, (2000-725)/4,  "black"),  # Z4 – centre-gauche
+    ("zone_ramassage_8", 1750/4, (2000-870)/4,  1950/4, (2000-725)/4,  "black"),  # Z5 – centre-droit (symétrique Z4)
+    ("zone_ramassage_7", 1800/4, (2000-250)/4,  2000/4, (2000-100)/4,  "black"),  # Z6 – centre-droit bas (symétrique Z3)
+    ("zone_ramassage_6", 2750/4, (2000-500)/4,  2900/4, (2000-300)/4,  "black"),  # Z7 – droite bas (symétrique Z2)
+    ("zone_ramassage_5", 2750/4, (2000-1300)/4, 2900/4, (2000-1100)/4, "black"),  # Z8 – droite haut (symétrique Z1)
+]
+
+def _capla_zone_orientation(zone_nom):
+    if zone_nom.endswith(("_3", "_4", "_7", "_8")):
+        return "horizontal"
+    return "vertical"
+
+# ═══════════════════════════════════════════════════════════════════════════
 # 1 – Menu Principal
 # ═══════════════════════════════════════════════════════════════════════════
 class MenuPrincipal(BaseEcran):
@@ -309,16 +373,25 @@ class MenuPrincipal(BaseEcran):
         wrap.pack(expand=True)
 
         items = [
-            ("Match",                         VERT,         lambda: app.show("ChoixZones")),
-            ("Option Lidar",                  VERT,         lambda: app.show("OptionsLidar")),
-            ("Initialiser position initiale", VERT,         lambda: app.show("InitPosition")),
-            ("Data",                          VERT,         lambda: app.show("DataDebug")),
-            ("Quitter",                       ROUGE,        app.quitter),
+            ("Match",                         VERT,  lambda: app.show("ChoixZones")),
+            ("Option Lidar",                  VERT,  lambda: app.show("OptionsLidar")),
+            ("Initialiser position initiale", VERT,  lambda: app.show("InitPosition")),
+            ("Data",                          VERT,  lambda: app.show("DataDebug")),
+            ("⏸ Pause",                       ORANGE, self._toggle_pause),
+            ("Quitter",                       ROUGE, app.quitter),
         ]
         for text, color, cmd in items:
-            tk.Button(wrap, text=text, bg=color, fg=BTN_FG,
-                      font=F_BTN, relief=tk.FLAT, cursor="hand2",
-                      width=34, height=2, command=cmd).pack(pady=5)
+            btn = tk.Button(wrap, text=text, bg=color, fg=BTN_FG,
+                            font=F_BTN, relief=tk.FLAT, cursor="hand2",
+                            width=34, height=2, command=cmd)
+            btn.pack(pady=5)
+            if text.startswith("⏸"):
+                self._pause_btn = btn
+
+    def _toggle_pause(self):
+        paused = self.app.toggle_pause()
+        self._pause_btn.configure(text="▶ Reprendre" if paused else "⏸ Pause",
+                                  bg=VERT if paused else ORANGE)
 
     def on_show(self):
         self._retour_btn.pack_forget()
@@ -348,428 +421,165 @@ class ChoixCouleur(BaseEcran):
 
     def _choisir(self, couleur: str):
         self.app.set_couleur(couleur)
-        # Envoie la couleur du robot : 1 = Bleu, 2 = Jaune
         color_id = 1 if self.app.couleur == "Bleu" else 2
-        msg = Int8()
-        msg.data = color_id
-        self.app.ros_data.color_publisher.publish(msg)
+        if self.app.ros_data:
+            msg = Int8()
+            msg.data = color_id
+            self.app.ros_data.color_publisher.publish(msg)
         self.app.show("ChoixTypeMatch")
 
 
 # ═══════════════════════════════════════════════════════════════════════════
-# 3 – Configuration des zones kapla
+# 3 – Configuration des zones kapla (grille tactile)
 # ═══════════════════════════════════════════════════════════════════════════
 class ChoixZones(BaseEcran):
-    """Table avec zones ramassage interactives pour config kapla."""
+    """Image de la table en fond – blocs kapla positionnés aux vraies coordonnées.
+    Tap sur un bloc individuel = bascule Bleu ↔ Jaune instantanément.
+    Optimisé écran tactile 5 pouces (Raspberry Pi 5).
+    """
 
-    _KAPLA_COLOR = {1: BLEU_KAPLA, 2: JAUNE_KAPLA, 3: "#9E9E9E"}
-    _NUM_CONFIGS = len(ZONE_POSSIBLE) - 1
+    _COL_FILL  = {1: BLEU_KAPLA, 2: JAUNE_KAPLA}
+    _COL_LABEL = {1: "B",        2: "J"}
+    _TOGGLE    = {1: 2, 2: 1}
 
-    # _ZONES_RAMASSAGE = [
-    #     ("zone_ramassage_8", 100/4, (2000-1300)/4, 250/4, (2000-1100)/4, "black"),
-    #     ("zone_ramassage_7", 100/4, (2000-500)/4, 250/4, (2000-300)/4, "black"),
-    #     ("zone_ramassage_6", 1000/4, (2000-250)/4, 1200/4, (2000-100)/4, "black"),
-    #     ("zone_ramassage_5", 1050/4, (2000-870)/4, 1250/4, (2000-725)/4, "black"),
-    #     ("zone_ramassage_1", 2750/4, (2000-1300)/4, 2900/4, (2000-1100)/4, "black"),
-    #     ("zone_ramassage_2", 2750/4, (2000-500)/4, 2900/4, (2000-300)/4, "black"),
-    #     ("zone_ramassage_3", 1800/4, (2000-250)/4, 2000/4, (2000-100)/4, "black"),
-    #     ("zone_ramassage_4", 1750/4, (2000-870)/4, 1950/4, (2000-725)/4, "black"),
-    # ]
-
-    _ZONES_RAMASSAGE = [
-        # zone 1 : 1300 100 ; 1100 250
-        ("zone_ramassage_1", 100/4, (2000-1300)/4, 250/4, (2000-1100)/4, "black"),
-
-        # zone 2 : 500 100 ; 300 250
-        ("zone_ramassage_2", 100/4, (2000-500)/4, 250/4, (2000-300)/4, "black"),
-
-        # zone 3 : 250 1000 ; 100 1200
-        ("zone_ramassage_3", 1000/4, (2000-250)/4, 1200/4, (2000-100)/4, "black"),
-
-        # zone 4 : 870 1050 ; 725 1250
-        ("zone_ramassage_4", 1050/4, (2000-870)/4, 1250/4, (2000-725)/4, "black"),
-
-        # ===== Zones miroir (axe Y = 1500, donc y' = 3000 - y) =====
-        # miroir zone 1 : 1300 2900 ; 1100 2750
-        ("zone_ramassage_5", 2750/4, (2000-1300)/4, 2900/4, (2000-1100)/4, "black"),
-
-        # miroir zone 2 : 500 2900 ; 300 2750
-        ("zone_ramassage_6", 2750/4, (2000-500)/4, 2900/4, (2000-300)/4, "black"),
-
-        # miroir zone 3 : 250 2000 ; 100 1800
-        ("zone_ramassage_7", 1800/4, (2000-250)/4, 2000/4, (2000-100)/4, "black"),
-
-        # miroir zone 4 : 870 1950 ; 725 1750
-        ("zone_ramassage_8", 1750/4, (2000-870)/4, 1950/4, (2000-725)/4, "black"),
-    ]
+    # Taille des blocs en pixels dans l'espace canvas final
+    _BLK_W = 34   # largeur d'un bloc (zones verticales)
+    _BLK_H = 44   # hauteur d'un bloc (zones horizontales)
+    _GAP   = 3    # écart entre blocs
 
     def __init__(self, parent, app):
-        super().__init__(parent, app, "Configuration des zones kapla")
-        self._configs = [-1 for _ in range(len(self._ZONES_RAMASSAGE))]
-        self._ramassage_colors_by_zone = {}
-        self._ramassage_preview_by_zone = {}
-        self._ramassage_rects_by_name = {}
-        self._ramassage_last_logged = {}
-        self._active_menu_items = []
-        self._active_menu_capla_items = []
-        self._active_menu_zone = None
+        super().__init__(parent, app, "Zones Kapla")
+        self._colors    = [[1, 1, 2, 2] for _ in range(NUM_ZONES)]
+        self._photo     = None   # référence ImageTk (évite le GC)
+        self._tap_zones = []     # (zone_idx, bloc_k, x0, y0, x1, y1)
 
-        self._image = Image.open(
-            os.path.join(os.path.dirname(__file__), "img", "table.png"))
-        self._image_size = self._image.size
-        self._photo = None
-        self._image_id = None
-        self._scale = 5.0
+        cv = tk.Canvas(self.body, bg="#1B5E20", cursor="hand2",
+                       highlightthickness=0)
+        cv.pack(fill=tk.BOTH, expand=True)
+        self._cv = cv
+        cv.bind("<Configure>", lambda e: self._redraw(e.width, e.height))
+        cv.bind("<Button-1>", self._on_tap)
 
-        self._canvas = tk.Canvas(self.body, bg=FOND, highlightthickness=0)
-        self._canvas.pack(expand=True)
+    # ── Dessin ────────────────────────────────────────────────────────────
 
-        self._legend = tk.Frame(self.body, bg=FOND)
-        self._legend.pack(pady=(6, 0))
-        tk.Label(self._legend, text="■", fg=BLEU_KAPLA, bg=FOND,
-                 font=("Arial", 14)).pack(side=tk.LEFT, padx=(10, 2))
-        tk.Label(self._legend, text="Bleu (couleur 1)", bg=FOND,
-                 font=F_BTN_SM).pack(side=tk.LEFT, padx=(0, 20))
-        tk.Label(self._legend, text="■", fg=JAUNE_KAPLA, bg=FOND,
-                 font=("Arial", 14)).pack(side=tk.LEFT, padx=(0, 2))
-        tk.Label(self._legend, text="Jaune (couleur 2)", bg=FOND,
-                 font=F_BTN_SM).pack(side=tk.LEFT)
-        tk.Label(self._legend, text="  ← clic sur une zone ramassage pour choisir les kaplas",
-                 bg=FOND, fg=GRIS, font=("Arial", 9)).pack(side=tk.LEFT, padx=20)
+    def _redraw(self, cw, ch):
+        if cw < 10 or ch < 10:
+            return
+        cv = self._cv
+        cv.delete("all")
+        self._tap_zones = []
 
-        self._render_table()
+        # Image de la table mise à l'échelle (déplacée dans config/img).
+        _img_path = _config_asset("img", "table.png")
+        try:
+            img = Image.open(_img_path)
+            img = img.resize((cw, ch), Image.LANCZOS)
+            self._photo = ImageTk.PhotoImage(img)
+            cv.create_image(0, 0, anchor="nw", image=self._photo)
+        except Exception:
+            cv.create_rectangle(0, 0, cw, ch, fill="#1B5E20", outline="")
 
-    def _zone_orientation(self, zone_nom: str) -> str:
-        # Les 4 zones centrales sont affichees en horizontal.
-        if zone_nom.endswith("_3") or zone_nom.endswith("_4"):
-            return "horizontal"
-        if zone_nom.endswith("_7") or zone_nom.endswith("_8"):
-            return "horizontal"
-        return "vertical"
+        # Facteurs d'échelle depuis l'espace original 750×500 vers le canvas
+        sx = cw / 750.0
+        sy = ch / 500.0
 
-    def _capla_geometry(self, x1, y1, x2, y2, orientation="vertical"):
-        left = min(x1, x2)
-        right = max(x1, x2)
-        top = min(y1, y2)
-        bottom = max(y1, y2)
+        for idx, (name, zx1, zy1, zx2, zy2, _) in enumerate(_CAPLA_ZONES_RAMASSAGE):
+            cx = ((zx1 + zx2) / 2) * sx
+            cy = ((zy1 + zy2) / 2) * sy
+            self._draw_zone_overlay(idx, cx, cy, _capla_zone_orientation(name))
 
-        width = right - left
-        height = bottom - top
+    def _draw_zone_overlay(self, idx, cx, cy, orientation):
+        cv     = self._cv
+        colors = self._colors[idx]
+        bw, bh, gap = self._BLK_W, self._BLK_H, self._GAP
+        n = 4
 
-        positions = []
         if orientation == "horizontal":
-            side_margin = max(2.0, width * 0.08)
-            vertical_margin = max(2.0, height * 0.15)
-            gap = max(1.0, width * 0.04)
-
-            usable_width = max(4.0, width - (2 * side_margin) - ((CAPLA_COUNT - 1) * gap))
-            capla_width = usable_width / CAPLA_COUNT
-            capla_height = max(4.0, height * 0.55)
-
-            capla_y1 = top + vertical_margin
-            capla_y2 = min(bottom - vertical_margin, capla_y1 + capla_height)
-
-            for idx in range(CAPLA_COUNT):
-                x_start = left + side_margin + idx * (capla_width + gap)
-                x_end = x_start + capla_width
-                positions.append((x_start, capla_y1, x_end, capla_y2))
+            total_w = n * bw + (n - 1) * gap
+            total_h = bh
         else:
-            side_margin = max(2.0, width * 0.12)
-            vertical_margin = max(2.0, height * 0.08)
-            gap = max(1.0, height * 0.04)
+            total_w = bw
+            total_h = n * bh + (n - 1) * gap
 
-            usable_height = max(4.0, height - (2 * vertical_margin) - ((CAPLA_COUNT - 1) * gap))
-            capla_height = usable_height / CAPLA_COUNT
-            capla_width = max(4.0, width * 0.45)
+        # Fond semi-transparent pour lisibilité sur l'image
+        pad = 5
+        cv.create_rectangle(
+            cx - total_w / 2 - pad, cy - total_h / 2 - pad,
+            cx + total_w / 2 + pad, cy + total_h / 2 + pad,
+            fill="white", outline="#455A64", width=1, stipple="gray50")
 
-            capla_x1 = left + side_margin
-            capla_x2 = min(right - side_margin, capla_x1 + capla_width)
+        # Numéro de zone au-dessus du groupe
+        cv.create_text(cx, cy - total_h / 2 - pad - 7,
+                       text=f"Z{idx + 1}", fill="white",
+                       font=("Arial", 9, "bold"))
 
-            for idx in range(CAPLA_COUNT):
-                y_start = top + vertical_margin + idx * (capla_height + gap)
-                y_end = y_start + capla_height
-                positions.append((capla_x1, y_start, capla_x2, y_end))
-
-        return positions
-
-    def _scale_coords(self, x1, y1, x2, y2):
-        return (
-            x1 * self._scale,
-            y1 * self._scale,
-            x2 * self._scale,
-            y2 * self._scale,
-        )
-
-    def _default_kapla_color(self) -> str:
-        # Default to the selected team color when available.
-        return JAUNE_KAPLA if self.app.couleur == "Jaune" else BLEU_KAPLA
-
-    def _toggle_kapla_color(self, color: str) -> str:
-        return BLEU_KAPLA if color == JAUNE_KAPLA else JAUNE_KAPLA
-
-    def _zonepossible_id_from_colors(self, colors) -> str:
-        color_ids = []
-        for color in colors:
-            if color == BLEU_KAPLA:
-                color_ids.append(1)
-            elif color == JAUNE_KAPLA:
-                color_ids.append(2)
+        # Blocs kapla individuels
+        for k in range(n):
+            if orientation == "horizontal":
+                bx0 = cx - total_w / 2 + k * (bw + gap)
+                bx1 = bx0 + bw
+                by0 = cy - bh / 2
+                by1 = cy + bh / 2
             else:
-                color_ids.append(3)
+                bx0 = cx - bw / 2
+                bx1 = cx + bw / 2
+                by0 = cy - total_h / 2 + k * (bh + gap)
+                by1 = by0 + bh
 
-        for config_id, values in ZONE_POSSIBLE.items():
-            if values == color_ids:
-                return config_id
-        return "-1"
+            tag  = f"z{idx}_b{k}"
+            fill = self._COL_FILL[colors[k]]
+            cv.create_rectangle(bx0, by0, bx1, by1,
+                                fill=fill, outline="white", width=2, tags=tag)
+            cv.create_text((bx0 + bx1) / 2, (by0 + by1) / 2,
+                           text=self._COL_LABEL[colors[k]],
+                           fill="white", font=("Arial", 12, "bold"), tags=tag)
+            self._tap_zones.append((idx, k, bx0, by0, bx1, by1))
 
-    def _clear_active_menu(self):
-        for item_id in self._active_menu_items:
-            self._canvas.delete(item_id)
-        for item_id in self._active_menu_capla_items:
-            self._canvas.delete(item_id)
-        self._active_menu_items = []
-        self._active_menu_capla_items = []
-        self._active_menu_zone = None
+    # ── Interaction ───────────────────────────────────────────────────────
 
-    def _update_configs_from_ramassage(self):
-        for idx, (zone_name, *_rest) in enumerate(self._ZONES_RAMASSAGE):
-            colors = self._ramassage_colors_by_zone.get(zone_name)
-            if not colors:
-                continue
-            config_id = self._zonepossible_id_from_colors(colors)
-            self._configs[idx] = config_id
-
-            if config_id != "-1" and self.app.ros_data:
-                zone_id = zone_name.split("_")[-1]
-                last_logged = self._ramassage_last_logged.get(zone_name)
-                if last_logged != config_id:
-                    self._ramassage_last_logged[zone_name] = config_id
-                    self.app.ros_data.get_logger().info(
-                        f"Zone ramassage {zone_id} remplie, ZONE_POSSIBLE={config_id}"
-                    )
-
-    def _draw_ramassage_preview(self, zone_name: str):
-        if zone_name not in self._ramassage_colors_by_zone:
-            return
-        if zone_name not in self._ramassage_rects_by_name:
-            return
-
-        if zone_name in self._ramassage_preview_by_zone:
-            for item_id in self._ramassage_preview_by_zone[zone_name]:
-                self._canvas.delete(item_id)
-
-        _, x1, y1, x2, y2, _ = next(
-            z for z in self._ZONES_RAMASSAGE if z[0] == zone_name
-        )
-        sx1, sy1, sx2, sy2 = self._scale_coords(x1, y1, x2, y2)
-        orientation = self._zone_orientation(zone_name)
-        colors = self._ramassage_colors_by_zone[zone_name]
-
-        item_ids = []
-        for idx, (rx1, ry1, rx2, ry2) in enumerate(
-            self._capla_geometry(sx1, sy1, sx2, sy2, orientation=orientation)
-        ):
-            item_ids.append(
-                self._canvas.create_rectangle(
-                    rx1,
-                    ry1,
-                    rx2,
-                    ry2,
-                    fill=colors[idx],
-                    outline=colors[idx]
-                )
-            )
-
-        self._ramassage_preview_by_zone[zone_name] = item_ids
-
-    def _on_ramassage_capla_click(self, zone_name: str, capla_index: int):
-        colors = self._ramassage_colors_by_zone[zone_name]
-        original = list(colors)
-        colors[capla_index] = self._toggle_kapla_color(colors[capla_index])
-
-        if self._zonepossible_id_from_colors(colors) == "-1":
-            swap_done = False
-            for offset in range(1, CAPLA_COUNT):
-                idx = (capla_index + offset) % CAPLA_COUNT
-                candidate = list(colors)
-                candidate[idx] = self._toggle_kapla_color(candidate[idx])
-                if self._zonepossible_id_from_colors(candidate) != "-1":
-                    colors[:] = candidate
-                    swap_done = True
-                    break
-
-            if not swap_done:
-                colors[:] = original
-
-        for idx, item_id in enumerate(self._active_menu_capla_items):
-            self._canvas.itemconfig(item_id, fill=colors[idx], outline=colors[idx])
-
-        self._draw_ramassage_preview(zone_name)
-        self._update_configs_from_ramassage()
-
-    def _show_ramassage_menu(self, zone_name: str):
-        self._clear_active_menu()
-
-        if zone_name not in self._ramassage_colors_by_zone:
-            self._ramassage_colors_by_zone[zone_name] = [
-                self._default_kapla_color() for _ in range(CAPLA_COUNT)
-            ]
-
-        self._update_configs_from_ramassage()
-
-        if self.app.ros_data:
-            zone_id = zone_name.split("_")[-1]
-            config_id = self._zonepossible_id_from_colors(
-                self._ramassage_colors_by_zone[zone_name]
-            )
-            self.app.ros_data.get_logger().info(
-                f"Zone ramassage {zone_id} selectionnee, ZONE_POSSIBLE={config_id}"
-            )
-
-        self._draw_ramassage_preview(zone_name)
-
-        canvas_width = self._canvas.winfo_width() or int(self._canvas["width"])
-        canvas_height = self._canvas.winfo_height() or int(self._canvas["height"])
-
-        panel_w = min(max(canvas_width * 0.62, 360), canvas_width - 40)
-        panel_h = min(max(canvas_height * 0.42, 180), canvas_height - 40)
-
-        panel_x1 = (canvas_width - panel_w) / 2
-        panel_y1 = (canvas_height - panel_h) / 2
-        panel_x2 = panel_x1 + panel_w
-        panel_y2 = panel_y1 + panel_h
-
-        overlay_id = self._canvas.create_rectangle(
-            0,
-            0,
-            canvas_width,
-            canvas_height,
-            fill="black",
-            outline="",
-            stipple="gray25"
-        )
-        panel_id = self._canvas.create_rectangle(
-            panel_x1,
-            panel_y1,
-            panel_x2,
-            panel_y2,
-            fill="#f0f0f0",
-            outline="#202020",
-            width=2
-        )
-        title_id = self._canvas.create_text(
-            (panel_x1 + panel_x2) / 2,
-            panel_y1 + 24,
-            text=f"{zone_name} - selection des kapla",
-            fill="#202020"
-        )
-
-        self._active_menu_items = [overlay_id, panel_id, title_id]
-        self._active_menu_zone = zone_name
-
-        self._canvas.tag_bind(overlay_id, "<Button-1>", lambda e: self._clear_active_menu())
-        self._canvas.tag_bind(panel_id, "<Button-1>", lambda e: self._clear_active_menu())
-        self._canvas.tag_bind(title_id, "<Button-1>", lambda e: self._clear_active_menu())
-
-        colors = self._ramassage_colors_by_zone[zone_name]
-        orientation = self._zone_orientation(zone_name)
-        capla_rect_x1 = panel_x1 + 20
-        capla_rect_y1 = panel_y1 + 45
-        capla_rect_x2 = panel_x2 - 20
-        capla_rect_y2 = panel_y2 - 20
-
-        for idx, (rx1, ry1, rx2, ry2) in enumerate(
-            self._capla_geometry(
-                capla_rect_x1,
-                capla_rect_y1,
-                capla_rect_x2,
-                capla_rect_y2,
-                orientation=orientation
-            )
-        ):
-            capla_id = self._canvas.create_rectangle(
-                rx1,
-                ry1,
-                rx2,
-                ry2,
-                fill=colors[idx],
-                outline=colors[idx]
-            )
-            self._canvas.tag_bind(
-                capla_id,
-                "<Button-1>",
-                lambda e, z=zone_name, i=idx: self._on_ramassage_capla_click(z, i)
-            )
-            self._active_menu_capla_items.append(capla_id)
-
-    def _render_table(self):
-        # L image sert de reference de taille pour les coordonnees.
-        self.body.update_idletasks()
-        available_w = self.body.winfo_width() or self.app.root.winfo_width()
-        available_h = self.body.winfo_height() or self.app.root.winfo_height()
-        legend_h = self._legend.winfo_height() or 0
-
-        target_w = int(max(200, available_w * 0.9))
-        target_h = int(max(200, (available_h - legend_h) * 0.9))
-
-        img_w, img_h = self._image_size
-        self._scale = min(target_w / img_w, target_h / img_h)
-        scaled_w = int(img_w * self._scale)
-        scaled_h = int(img_h * self._scale)
-
-        resized = self._image.resize((scaled_w, scaled_h), Image.LANCZOS)
-        self._canvas.configure(width=scaled_w, height=scaled_h)
-        self._photo = ImageTk.PhotoImage(resized)
-
-        if self._image_id is None:
-            self._image_id = self._canvas.create_image(0, 0, anchor="nw", image=self._photo)
-        else:
-            self._canvas.itemconfig(self._image_id, image=self._photo)
-        self._canvas.tag_lower(self._image_id)
-
-        if not self._ramassage_rects_by_name:
-            for name, x1, y1, x2, y2, color in self._ZONES_RAMASSAGE:
-                sx1, sy1, sx2, sy2 = self._scale_coords(x1, y1, x2, y2)
-                rect = self._canvas.create_rectangle(
-                    sx1, sy1, sx2, sy2,
-                    fill=color,
-                    outline=color,
-                    stipple="gray25"
-                )
-                self._ramassage_rects_by_name[name] = rect
-                self._canvas.tag_bind(
-                    rect, "<Button-1>", lambda e, n=name: self._show_ramassage_menu(n)
-                )
-        else:
-            for name, x1, y1, x2, y2, _ in self._ZONES_RAMASSAGE:
-                sx1, sy1, sx2, sy2 = self._scale_coords(x1, y1, x2, y2)
-                self._canvas.coords(self._ramassage_rects_by_name[name], sx1, sy1, sx2, sy2)
-
-        for zone_name in self._ramassage_colors_by_zone:
-            self._draw_ramassage_preview(zone_name)
+    def _on_tap(self, event):
+        for zone_idx, bloc_k, x0, y0, x1, y1 in self._tap_zones:
+            if x0 <= event.x <= x1 and y0 <= event.y <= y1:
+                self._colors[zone_idx][bloc_k] = self._TOGGLE[self._colors[zone_idx][bloc_k]]
+                tag  = f"z{zone_idx}_b{bloc_k}"
+                fill = self._COL_FILL[self._colors[zone_idx][bloc_k]]
+                lbl  = self._COL_LABEL[self._colors[zone_idx][bloc_k]]
+                for item in self._cv.find_withtag(tag):
+                    if self._cv.type(item) == "rectangle":
+                        self._cv.itemconfig(item, fill=fill)
+                    elif self._cv.type(item) == "text":
+                        self._cv.itemconfig(item, text=lbl)
+                return
 
     def on_show(self):
-        # Redessine sur l image existante pour eviter les tailles fausses.
         self.app.root.update_idletasks()
-        self._render_table()
+        cw = self._cv.winfo_width()
+        ch = self._cv.winfo_height()
+        if cw > 10:
+            self._redraw(cw, ch)
+
+    # ── Footer ────────────────────────────────────────────────────────────
 
     def _extra_footer(self):
         self._send_btn = tk.Button(
-            self._footer, text="✓ Confirmer & Envoyer", font=("Arial", 16, "bold"),
+            self._footer, text="✓ Confirmer & Envoyer",
+            font=("Arial", 16, "bold"),
             bg="#00838F", fg=BTN_FG, relief=tk.FLAT, cursor="hand2",
             padx=24, pady=10, command=self._confirmer)
         self._send_btn.pack(side=tk.RIGHT)
 
     def _confirmer(self):
-        self._update_configs_from_ramassage()
-        data = ":".join(str(c) for c in self._configs)
+        configs = []
+        for colors in self._colors:
+            cfg = next((k for k, v in ZONE_POSSIBLE.items() if v == colors), "-1")
+            configs.append(cfg)
+        data = ":".join(configs)
         if self.app.ros_data:
             msg = String()
             msg.data = data
             self.app.ros_data.zone_data_publisher.publish(msg)
         self.app.set_zone_data(data)
-        
-        # Feedback visuel
+
         self._send_btn.configure(bg=VERT, text="✓ Envoyé !")
         self.app.root.after(1200, lambda: self._send_btn.configure(
             bg="#00838F", text="✓ Confirmer & Envoyer"))
@@ -821,11 +631,10 @@ class ChoixStrategies(BaseEcran):
         f.rowconfigure(0, weight=1)
         f.rowconfigure(1, weight=1)
         f.rowconfigure(2, weight=1)
-        f.rowconfigure(2, weight=1)
-        f.rowconfigure(2, weight=1)
         f.rowconfigure(3, weight=1)
 
-        layout = [("1", 0, 0, 1), ("2", 0, 1, 2), ("3", 1, 0, 3), ("4", 1, 1, 4), ("5", 2, 0, 5), ("6", 2, 1, 6)]
+        layout = [("1", 0, 0, 1), ("2", 0, 1, 2), ("3", 1, 0, 3),
+                  ("4", 1, 1, 4), ("5", 2, 0, 5), ("6", 2, 1, 6)]
         self._btns = {}
         for name, row, col, strategie_id in layout:
             btn = tk.Button(f, text=f"Stratégie {name}",
@@ -850,9 +659,10 @@ class ChoixStrategies(BaseEcran):
 
     def _valider(self):
         self.app.strategie = self._selected
-        msg = String()
-        msg.data = str(self.app.strategie)
-        self.app.ros_data.ihm_publisher.publish(msg)
+        if self.app.ros_data:
+            msg = String()
+            msg.data = str(self.app.strategie)
+            self.app.ros_data.ihm_publisher.publish(msg)
         self.app.show("InitPosition")
 
     def on_show(self):
@@ -965,7 +775,6 @@ class InitPosition(BaseEcran):
             padx=20, pady=6, command=self._lancer)
         self._lancer_btn.pack(side=tk.RIGHT)
 
-        # Bouton temporaire de simulation – masqué jusqu'au clic sur Lancer
         self._sim_btn = tk.Button(
             self._footer, text="⚡ Sim. Tirette", font=F_BTN_SM,
             bg="#6A1B9A", fg=BTN_FG, relief=tk.FLAT, cursor="hand2",
@@ -1085,13 +894,14 @@ class ExecutionMatch(BaseEcran):
             self.app.ros_data.match_started = True
 
     def _arret_urgence(self):
-        if self.app.ros_data:
-            # self.app.ros_data.ihm_publisher.publish("STOP")
-            # TODO : publier un message d'arrêt d'urgence via topic dédié
-            pass
+        # Arrêt général du ROS : même principe que le bouton « Quitter »
+        # (signal d'arrêt tirette=99, fermeture de l'IHM, puis pkill de tous les
+        # nœuds). FIN/tirette=2 n'arrête que les STM32 ; ici on coupe tout le ROS.
+        self.app.quitter()
 
     def _toggle_pause(self):
-        self._pause_actif = not self._pause_actif
+        # Publie réellement la pause/reprise (topic `pause`) via l'app, et reflète l'état.
+        self._pause_actif = self.app.toggle_pause()
         if self._pause_actif:
             self._pause_btn.configure(bg=ROUGE, text="Reprendre\nle match")
         else:
@@ -1141,6 +951,15 @@ class OptionsLidar(BaseEcran):
             troughcolor="#CFD8DC", highlightthickness=0)
         self._angle_scale.pack(fill=tk.X, padx=10)
 
+        # Valeurs initiales depuis la config centrale (fallback = défauts du nœud lidar).
+        try:
+            from cdr_config import CONFIG
+            self._dist_scale.set(CONFIG["lidar"]["threshold_detection_mm"])
+            self._angle_scale.set(CONFIG["lidar"]["fov_deg"])
+        except Exception:
+            self._dist_scale.set(400)
+            self._angle_scale.set(60)
+
     def _extra_footer(self):
         tk.Button(self._footer, text="Enregistrer", font=F_BTN_SM,
                   bg=VERT, fg=BTN_FG, relief=tk.FLAT, cursor="hand2",
@@ -1148,7 +967,12 @@ class OptionsLidar(BaseEcran):
                   ).pack(side=tk.RIGHT)
 
     def _enregistrer(self):
-        # TODO : publier paramètres lidar via topic dédié
+        # Publie "dist_mm;fov_deg" sur `lidar_config` : le nœud lidar applique à chaud.
+        if self.app.ros_data:
+            msg = String()
+            msg.data = f"{self._dist_scale.get()};{self._angle_scale.get()}"
+            self.app.ros_data.lidar_config_publisher.publish(msg)
+            self.app.ros_data.get_logger().info(f"Options lidar envoyées: {msg.data}")
         self.app.back()
 
 
@@ -1185,54 +1009,26 @@ class DataDebug(BaseEcran):
                   ).pack(side=tk.RIGHT)
 
     def _dynamixel_deploy(self):
+        if not self.app.ros_data:
+            return
         cmd = Command("D14")
-        msg = String()
-        msg.data = cmd.encode()
-        print(f"Publishing Dynamixel")
-        self.app.ros_data.dynamixel_publisher.publish(msg)
-        sleep(1)
-        cmd = Command("D10")
-        msg = String()
-        msg.data = cmd.encode()
-        self.app.ros_data.dynamixel_publisher.publish(msg)
-        sleep(1)
-        cmd = Command("D6")
-        msg = String()
-        msg.data = cmd.encode()
-        self.app.ros_data.dynamixel_publisher.publish(msg)
-        sleep(1)
-        cmd = Command("D15")
         msg = String()
         msg.data = cmd.encode()
         self.app.ros_data.dynamixel_publisher.publish(msg)
 
-    
     def _dynamixel_repli(self):
+        if not self.app.ros_data:
+            return
         cmd = Command("D13")
         msg = String()
         msg.data = cmd.encode()
         self.app.ros_data.dynamixel_publisher.publish(msg)
-        sleep(1)
-        cmd = Command("D9")
-        msg = String()
-        msg.data = cmd.encode()
-        self.app.ros_data.dynamixel_publisher.publish(msg)
-        sleep(1)
-        cmd = Command("D5")
-        msg = String()
-        msg.data = cmd.encode()
-        self.app.ros_data.dynamixel_publisher.publish(msg)
-        sleep(1)
-        cmd = Command("D1")
-        msg = String()
-        msg.data = cmd.encode()
-        self.app.ros_data.dynamixel_publisher.publish(msg)
-
 
     def _moteur(self):    pass
-    
+
     def _camera(self):
         self.app.ros_data.get_zone_publisher.publish(Int8(data=1))
+
 
 # ═══════════════════════════════════════════════════════════════════════════
 # Fenêtre carte du terrain (déplacement robot)
@@ -1315,13 +1111,17 @@ class TableTerrain(tk.Toplevel):
 
         self._canvas.create_oval(cx - r, cy - r, cx + r, cy + r,
             fill=color, outline="white", width=2, tags="robot")
-        adx =  math.sin(theta) * 22
-        ady = -math.cos(theta) * 22
+        # θ en degrés, convention firmware (0=haut/+X, +90=gauche) -> écran (-sin, -cos)
+        rad = math.radians(theta)
+        adx = -math.sin(rad) * 22
+        ady = -math.cos(rad) * 22
         self._canvas.create_line(cx, cy, cx + adx, cy + ady,
             fill="white", width=2, arrow=tk.LAST, tags="robot")
 
+        cmd = self.ros_data.instruction
         self._pos_lbl.configure(
-            text=f"X: {x:.0f} mm   Y: {y:.0f} mm   θ: {math.degrees(theta):.1f}°")
+            text=f"X: {x:.0f} mm   Y: {y:.0f} mm   θ: {theta:.0f}°"
+                 + (f"   |   {cmd}" if cmd else ""))
         self.after(200, self._update)
 
 
@@ -1419,7 +1219,6 @@ class Simulateur(tk.Toplevel):
     def _auto_timer(self):
         if self._auto_var.get() and self.ros_data.match_started:
             t = self.ros_data.timer
-            # self.ros_data.timer = t
             self._timer_var.set(f"{t} s")
         self.after(1000, self._auto_timer)
 
@@ -1441,22 +1240,36 @@ def main(args=None):
             ros_data.get_logger().warning(
                 "Pas d'affichage graphique – IHM désactivée.")
             while rclpy.ok():
-                rclpy.spin_once(ros_data.tirette_subscriber, timeout_sec=0.01)
+                # spin_once attend un Node, pas une Subscription (l'ancien appel
+                # levait une exception : ce chemin n'avait jamais fonctionné).
+                rclpy.spin_once(ros_data, timeout_sec=0.1)
         rclpy.shutdown()
     else:
         # Mode standalone (développement sans ROS2)
         from types import SimpleNamespace
-        ros_data = SimpleNamespace(
-            tirette_publisher    = SimpleNamespace(_publish=lambda d: None),
+        
+        class MockRosData(SimpleNamespace):
+            pass
+            
+        ros_data = MockRosData(
+            tirette_publisher    = SimpleNamespace(publish=lambda d: setattr(ros_data, 'tirette', d.data)),
             odometry_subscriber = SimpleNamespace(
                 odometry=SimpleNamespace(x=0.0, y=0.0, z=0.0)),
             timer_subscriber    = SimpleNamespace(time=SimpleNamespace(data=0)),
             ihm_publisher       = SimpleNamespace(
-                _publish=lambda d: print(f"[ihm_data]   → {d}")),
+                publish=lambda d: print(f"[ihm_data]   → {d}")),
             zone_data_publisher = SimpleNamespace(
-                _publish=lambda d: print(f"[zone_data]  → {d}")),
+                publish=lambda d: print(f"[zone_data]  → {d.data}")),
+            color_publisher     = SimpleNamespace(publish=lambda d: None),
+            get_zone_publisher  = SimpleNamespace(publish=lambda d: None),
+            update_position_publisher = SimpleNamespace(publish=lambda d: None),
+            dynamixel_publisher = SimpleNamespace(publish=lambda d: None),
+            request_cam_publisher = SimpleNamespace(publish=lambda d: None),
             detected_robot_subscriber=SimpleNamespace(),
             match_started=False,
+            tirette=-2,
+            timer=-1,
+            odometry=SimpleNamespace(x=0.0, y=0.0, z=0.0)
         )
         root = tk.Tk()
         IHMApp(root, ros_data)

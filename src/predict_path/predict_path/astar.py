@@ -185,7 +185,14 @@ def smooth_path(
 ) -> list[tuple[float, float]]:
     """
     Line-of-sight path simplification: removes redundant intermediate waypoints
-    when the straight segment between two non-adjacent points crosses no forbidden cell.
+    when the straight segment between two non-adjacent points crosses no
+    FORBIDDEN cell.
+
+    On ne bloque QUE le FORBIDDEN : les zones RESTRICTED sont franchissables
+    (juste pénalisées) et le terrain en est truffé. Les bloquer empêchait le
+    lissage de raccourcir quoi que ce soit (mesuré : 93 waypoints sur 93 en
+    match -> mouvement haché). Le robot peut légalement couper un coin de zone
+    pénalisée ; ce qui compte c'est de ne jamais traverser un obstacle FORBIDDEN.
     """
     if len(path) <= 2:
         return path
@@ -194,9 +201,13 @@ def smooth_path(
     cols = len(grid[0]) if rows else 0
 
     def _los(p1: tuple[float, float], p2: tuple[float, float]) -> bool:
+        # Échantillonnage fin (4 points par cellule). Une zone FORBIDDEN fait au
+        # moins ~8 cellules de large (gonflée du rayon robot), donc un pas de
+        # cell_size/4 ne peut pas l'enjamber. Plus simple et plus sûr que le
+        # DDA exact (qui ratait ~1 cellule de coin sur des trajets quasi-axiaux).
         dx = p2[0] - p1[0]
         dy = p2[1] - p1[1]
-        steps = max(int(math.sqrt(dx * dx + dy * dy) / cell_size * 2), 1)
+        steps = max(int(math.hypot(dx, dy) / cell_size * 4), 1)
         for i in range(steps + 1):
             t = i / steps
             r, c = world_to_cell(

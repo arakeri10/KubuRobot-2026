@@ -4,7 +4,7 @@
   <name>sim_view</name>
   <version>1.0.0</version>
   <description>Visualisation graphique de la simulation CDR2026 (table, robot, adversaire déplaçable, chemin A*, actions, timer)</description>
-  <maintainer email="eceborg@arakeri.net">Arakeri10</maintainer>
+  <maintainer email="github@arakeri.net">Arakeri10</maintainer>
   <license>Apache-2.0</license>
 
   <exec_depend>rclpy</exec_depend>

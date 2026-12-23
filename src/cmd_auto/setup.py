@@ -18,7 +18,7 @@ setup(
     ],
     install_requires=['setuptools'],
     maintainer='Arakeri10',
-    maintainer_email='eceborg@arakeri.net',
+    maintainer_email='github@arakeri.net',
     description='Stratégie autonome (décisionnelle) du robot CDR2026',
     license='Apache-2.0',
     tests_require=['pytest'],

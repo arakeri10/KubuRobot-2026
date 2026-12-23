@@ -4,7 +4,7 @@
   <name>communication</name>
   <version>1.0.0</version>
   <description>Passerelle série entre ROS2 et les cartes STM32 (moteur/actions) du robot CDR2026</description>
-  <maintainer email="eceborg@arakeri.net">Arakeri10</maintainer>
+  <maintainer email="github@arakeri.net">Arakeri10</maintainer>
   <license>Apache-2.0</license>
 
   <exec_depend>rclpy</exec_depend>

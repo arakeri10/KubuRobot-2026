@@ -1,3 +1,34 @@
+# KubuRobot 2026
+
+ROS 2 software for an autonomous robot built for the 2026 French Robotics Cup (*Coupe de France de Robotique*, CDR). During a 100-second match, the robot moves around a 3 × 2 m table, picks up and drops off game elements, avoids the opposing robot and returns to its zone before time runs out.
+
+## Features
+
+- **Two strategies:** a scripted sequence read from text files, or autonomous decisions made during the match
+- **Path planning** with the A* algorithm, taking the opponent's position into account
+- **Opponent detection** with a lidar, and emergency stop
+- **Touch interface** to choose the team colour and starting zone, and prepare the match
+- **Simulator** to run a full match without the robot
+
+## Packages
+
+| Package | Role |
+|---|---|
+| `match_engine` | Shared match logic and command protocol |
+| `cmd_txt` / `cmd_auto` | Scripted / autonomous strategy |
+| `predict_path` | A* path planning |
+| `lidar` | Opponent detection and emergency stop |
+| `communication` | Serial link with the STM32 boards (motors and actuators) |
+| `ihm` | Touch interface |
+| `timer` | Match timer |
+| `match_sim` / `sim_view` | Match simulator / graphical view |
+
+`DynamixelSDK` and `sllidar_ros2` are third-party packages for the servomotors and the lidar.
+
+**Tech stack:** ROS 2 Jazzy, Python, C++, STM32, Dynamixel, lidar
+
+The rest of this documentation is in French.
+
 # Préambule
 
 Cette documentation a pour but de facilité la compréhension gloable de l'ensemble du projet ROS2 de la CDR2026. Chaque noeud a son propre `README.md` afin de détailler chaque spécification de chaque noeud. <br> 
@@ -25,7 +56,7 @@ Si vous souhaitez vérifier si l'opération à correctement été réalisée, ex
 # Lancement globale du code. 
 
 Pour lancer l'ensemble des packages et réaliser un match, il existe deux méthode :
-- La première utiles pour lancer en boucle afin de maximiser les tests. il vous suffit d'aller dans `/home/eceborg/cdr2026_ws/Shell` et d'y executer le `Launch.sh` via la commande `bash Launch.sh (Zone)` (ou `bash /home/eceborg/cdr2026_ws/Shell/Launch.sh (Zone)` pour l'executer de n'importe quel sous dossier)
+- La première utiles pour lancer en boucle afin de maximiser les tests. il vous suffit d'aller dans `~/cdr2026_ws/Shell` et d'y executer le `Launch.sh` via la commande `bash Launch.sh (Zone)` (ou `bash ~/cdr2026_ws/Shell/Launch.sh (Zone)` pour l'executer de n'importe quel sous dossier)
 
 
 # Lancement d'un unique Node

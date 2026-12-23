@@ -18,7 +18,7 @@ setup(
     ],
     install_requires=['setuptools'],
     maintainer='Arakeri10',
-    maintainer_email='eceborg@arakeri.net',
+    maintainer_email='github@arakeri.net',
     description='Simulateur de match (STM32 virtuel + IHM clavier) pour le robot CDR 2026, sans matériel',
     license='Apache-2.0',
     tests_require=['pytest'],

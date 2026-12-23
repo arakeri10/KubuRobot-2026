@@ -18,7 +18,7 @@ setup(
     ],
     install_requires=['setuptools'],
     maintainer='Arakeri10',
-    maintainer_email='eceborg@arakeri.net',
+    maintainer_email='github@arakeri.net',
     description='Visualisation graphique (Tkinter) de la simulation CDR2026 : table, robot, '
                 'adversaire déplaçable, chemin A*, actions et timer.',
     license='Apache-2.0',

@@ -4,7 +4,7 @@
   <name>match_sim</name>
   <version>1.0.0</version>
   <description>Simulateur de match du robot CDR2026 : STM32 virtuel (pty) + IHM clavier, pour tester cmd_txt/communication/predict_path/timer sans matériel</description>
-  <maintainer email="eceborg@arakeri.net">Arakeri10</maintainer>
+  <maintainer email="github@arakeri.net">Arakeri10</maintainer>
   <license>Apache-2.0</license>
 
   <exec_depend>rclpy</exec_depend>

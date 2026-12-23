@@ -20,7 +20,7 @@ setup(
     maintainer='cdr2026',
     maintainer_email='anthropic@arakeri.net',
     description='Nœud ROS 2 de planification de chemin A*',
-    license='Apache-2.0',
+    license='MIT',
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [

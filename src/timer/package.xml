@@ -5,7 +5,7 @@
   <version>1.0.0</version>
   <description>Chronomètre de match (100 s) du robot CDR2026, piloté par la tirette</description>
   <maintainer email="github@arakeri.net">Arakeri10</maintainer>
-  <license>Apache-2.0</license>
+  <license>MIT</license>
 
   <exec_depend>rclpy</exec_depend>
   <exec_depend>std_msgs</exec_depend>

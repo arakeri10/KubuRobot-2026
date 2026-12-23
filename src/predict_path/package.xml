@@ -5,7 +5,7 @@
   <version>0.0.1</version>
   <description>Nœud ROS 2 de planification de chemin A*</description>
   <maintainer email="anthropic@arakeri.net">cdr2026</maintainer>
-  <license>Apache-2.0</license>
+  <license>MIT</license>
 
   <exec_depend>rclpy</exec_depend>
   <exec_depend>std_msgs</exec_depend>

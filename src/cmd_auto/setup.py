@@ -20,7 +20,7 @@ setup(
     maintainer='Arakeri10',
     maintainer_email='github@arakeri.net',
     description='Stratégie autonome (décisionnelle) du robot CDR2026',
-    license='Apache-2.0',
+    license='MIT',
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [

@@ -5,7 +5,7 @@
   <version>1.0.0</version>
   <description>Logique principale du robot CDR2026 (moteur d'exécution + protocole Command), partagée par cmd_txt et cmd_auto</description>
   <maintainer email="github@arakeri.net">Arakeri10</maintainer>
-  <license>Apache-2.0</license>
+  <license>MIT</license>
 
   <exec_depend>rclpy</exec_depend>
   <exec_depend>std_msgs</exec_depend>

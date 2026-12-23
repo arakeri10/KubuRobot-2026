@@ -5,7 +5,7 @@
   <version>1.0.0</version>
   <description>Détection des robots adverses à partir du LaserScan et arrêt d'urgence du robot CDR2026</description>
   <maintainer email="github@arakeri.net">Arakeri10</maintainer>
-  <license>Apache-2.0</license>
+  <license>MIT</license>
 
   <exec_depend>rclpy</exec_depend>
   <exec_depend>std_msgs</exec_depend>

@@ -21,7 +21,7 @@ setup(
     maintainer='Arakeri10',
     maintainer_email='github@arakeri.net',
     description="Logique principale (moteur d'exécution) + protocole Command, partagés par cmd_txt et cmd_auto",
-    license='Apache-2.0',
+    license='MIT',
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [],
